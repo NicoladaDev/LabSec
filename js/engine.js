@@ -1,0 +1,1358 @@
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'netsec_lab_platform_v1';
+  const MAX_IMPORT_BYTES = 256 * 1024; // 256 KB limit against DoS imports
+  const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
+
+  function clampNum(val, min, max, fallback) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function clampInt(val, min, max, fallback) {
+    const n = Math.trunc(Number(val));
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  }
+
+  function sanitizeIsoDate(val) {
+    if (typeof val !== 'string' || val.length > 40) return null;
+    const d = Date.parse(val);
+    return Number.isFinite(d) ? new Date(d).toISOString() : null;
+  }
+
+  const NetSecPlatform = {
+    phases: [],
+    modules: [],
+    visuals: {},
+    activePhaseId: null,
+    activeModuleId: null,
+    activeView: 'dashboard',
+    activeLabId: null,
+    activeLabFilter: 'all',
+    state: null,
+
+    escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    },
+
+    registerPhase(phaseDef) {
+      if (!phaseDef || !phaseDef.id) return;
+      if (!this.phases.some(p => p.id === phaseDef.id)) {
+        this.phases.push(phaseDef);
+      }
+    },
+
+    registerVisuals(visualsMap) {
+      if (!visualsMap || typeof visualsMap !== 'object') return;
+      Object.keys(visualsMap).forEach(modId => {
+        if (SAFE_ID_RE.test(modId) && Array.isArray(visualsMap[modId])) {
+          this.visuals[modId] = visualsMap[modId];
+        }
+      });
+    },
+
+    getVisuals(mod) {
+      if (Array.isArray(mod.visuals) && mod.visuals.length > 0) {
+        return mod.visuals;
+      }
+      if (this.visuals[mod.id]) {
+        return this.visuals[mod.id];
+      }
+      if (window.NetSecVisuals && Array.isArray(window.NetSecVisuals[mod.id])) {
+        return window.NetSecVisuals[mod.id];
+      }
+      return [];
+    },
+
+    registerModule(moduleDef) {
+      if (!moduleDef || !moduleDef.id) return;
+      if (!moduleDef.phaseId) {
+        moduleDef.phaseId = 'fase-01';
+      }
+      this.modules.push(moduleDef);
+    },
+
+    getPhaseModules(phaseId) {
+      return this.modules.filter(m => (m.phaseId || 'fase-01') === phaseId);
+    },
+
+    isPhaseAvailable(phaseId) {
+      return this.getPhaseModules(phaseId).length > 0;
+    },
+
+    getActivePhase() {
+      return this.phases.find(p => p.id === this.activePhaseId) || this.phases[0] || {
+        id: 'fase-01',
+        code: 'FASE 01',
+        shortTitle: 'Fase 1',
+        title: 'Fase 1'
+      };
+    },
+
+    getModuleScopeLabel(mod) {
+      return mod.unitScope || '';
+    },
+
+    init() {
+      if (this.phases.length === 0) {
+        this.registerPhase({
+          id: 'fase-01',
+          code: 'FASE 01',
+          shortTitle: 'Fase 1',
+          title: 'Fase 1 — Plano de Estudos'
+        });
+      }
+
+      this.loadState();
+      if (this.modules.length === 0) return;
+
+      const savedPhase = this.state.activePhaseId;
+      if (savedPhase && this.isPhaseAvailable(savedPhase)) {
+        this.activePhaseId = savedPhase;
+      } else {
+        const firstAvailable = this.phases.find(p => this.isPhaseAvailable(p.id));
+        this.activePhaseId = firstAvailable ? firstAvailable.id : (this.modules[0].phaseId || 'fase-01');
+      }
+
+      const phaseMods = this.getPhaseModules(this.activePhaseId);
+      if (!this.activeModuleId || !phaseMods.some(m => m.id === this.activeModuleId) || !this.isModuleUnlocked(this.activeModuleId)) {
+        this.activeModuleId = phaseMods.length > 0 ? phaseMods[0].id : this.modules[0].id;
+      }
+
+      this.bindGlobalEvents();
+      this.renderPhaseSelector();
+      this.renderModuleSelector();
+      this.updateSidebarStats();
+      this.renderView('dashboard');
+    },
+
+    isModuleUnlocked(moduleId) {
+      const mod = this.modules.find(m => m.id === moduleId);
+      if (!mod) return false;
+      const phaseMods = this.getPhaseModules(mod.phaseId);
+      const idx = phaseMods.findIndex(m => m.id === moduleId);
+      if (idx <= 0) return true;
+      const prevMod = phaseMods[idx - 1];
+      const prevState = this.getModuleState(prevMod.id);
+      const cut = prevMod.exam?.passingScore ?? 7.0;
+      return Boolean(prevState.exam && prevState.exam.submitted && prevState.exam.score >= cut);
+    },
+
+    getUnlockRequirement(moduleId) {
+      const mod = this.modules.find(m => m.id === moduleId);
+      if (!mod) return null;
+      const phaseMods = this.getPhaseModules(mod.phaseId);
+      const idx = phaseMods.findIndex(m => m.id === moduleId);
+      if (idx <= 0) return null;
+      const prevMod = phaseMods[idx - 1];
+      return {
+        prevMod,
+        passingScore: prevMod.exam?.passingScore ?? 7.0
+      };
+    },
+
+    getNextModule(moduleId) {
+      const mod = this.modules.find(m => m.id === moduleId);
+      if (!mod) return null;
+      const phaseMods = this.getPhaseModules(mod.phaseId);
+      const idx = phaseMods.findIndex(m => m.id === moduleId);
+      if (idx < 0 || idx >= phaseMods.length - 1) return null;
+      return phaseMods[idx + 1];
+    },
+
+    getDefaultState() {
+      return {
+        activePhaseId: null,
+        modules: {}
+      };
+    },
+
+    sanitizeState(raw) {
+      const clean = this.getDefaultState();
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+        return clean;
+      }
+
+      if (typeof raw.activePhaseId === 'string' && SAFE_ID_RE.test(raw.activePhaseId)) {
+        clean.activePhaseId = raw.activePhaseId;
+      }
+
+      if (!raw.modules || typeof raw.modules !== 'object' || Array.isArray(raw.modules)) {
+        return clean;
+      }
+
+      Object.keys(raw.modules).forEach(modId => {
+        if (!SAFE_ID_RE.test(modId)) return;
+        const rawMod = raw.modules[modId];
+        if (!rawMod || typeof rawMod !== 'object' || Array.isArray(rawMod)) return;
+
+        const cleanLabs = {};
+        if (rawMod.labs && typeof rawMod.labs === 'object' && !Array.isArray(rawMod.labs)) {
+          Object.keys(rawMod.labs).forEach(labId => {
+            if (!SAFE_ID_RE.test(labId)) return;
+            const rl = rawMod.labs[labId];
+            if (!rl || typeof rl !== 'object' || Array.isArray(rl)) return;
+            cleanLabs[labId] = {
+              completed: Boolean(rl.completed),
+              score: clampNum(rl.score, 0, 10, 0),
+              bestScore: clampNum(rl.bestScore, 0, 10, 0),
+              attempts: clampInt(rl.attempts, 0, 10000, 0),
+              hintsRevealed: clampInt(rl.hintsRevealed, 0, 10, 0),
+              completedAt: sanitizeIsoDate(rl.completedAt)
+            };
+          });
+        }
+
+        const rawExam = (rawMod.exam && typeof rawMod.exam === 'object' && !Array.isArray(rawMod.exam))
+          ? rawMod.exam
+          : {};
+        const cleanAnswers = {};
+        if (rawExam.answers && typeof rawExam.answers === 'object' && !Array.isArray(rawExam.answers)) {
+          Object.keys(rawExam.answers).forEach(qId => {
+            if (!SAFE_ID_RE.test(qId)) return;
+            const optIdx = clampInt(rawExam.answers[qId], 0, 20, -1);
+            if (optIdx >= 0) {
+              cleanAnswers[qId] = optIdx;
+            }
+          });
+        }
+
+        const submitted = Boolean(rawExam.submitted);
+        clean.modules[modId] = {
+          labs: cleanLabs,
+          exam: {
+            started: Boolean(rawExam.started) && !submitted,
+            submitted,
+            answers: cleanAnswers,
+            score: submitted && rawExam.score !== null && rawExam.score !== undefined
+              ? clampNum(rawExam.score, 0, 10, 0)
+              : null,
+            correctCount: clampInt(rawExam.correctCount, 0, 500, 0),
+            totalQuestions: clampInt(rawExam.totalQuestions, 0, 500, 0),
+            completedAt: sanitizeIsoDate(rawExam.completedAt)
+          }
+        };
+      });
+
+      return clean;
+    },
+
+    loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        this.state = raw ? this.sanitizeState(JSON.parse(raw)) : this.getDefaultState();
+      } catch (e) {
+        this.state = this.getDefaultState();
+      }
+    },
+
+    saveState() {
+      try {
+        this.state.activePhaseId = this.activePhaseId;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+      } catch (e) {
+        // Ignore storage quota errors in restricted environments
+      }
+      this.updateSidebarStats();
+    },
+
+    getModuleState(moduleId) {
+      if (!this.state.modules[moduleId]) {
+        this.state.modules[moduleId] = {
+          labs: {},
+          exam: {
+            started: false,
+            submitted: false,
+            answers: {},
+            score: null,
+            correctCount: 0,
+            totalQuestions: 0,
+            completedAt: null
+          }
+        };
+      }
+      return this.state.modules[moduleId];
+    },
+
+    getLabState(moduleId, labId) {
+      const mState = this.getModuleState(moduleId);
+      if (!mState.labs[labId]) {
+        mState.labs[labId] = {
+          completed: false,
+          score: 0,
+          bestScore: 0,
+          attempts: 0,
+          hintsRevealed: 0,
+          completedAt: null
+        };
+      }
+      return mState.labs[labId];
+    },
+
+    getActiveModule() {
+      return this.modules.find(m => m.id === this.activeModuleId) || this.modules[0];
+    },
+
+    calculateScoreFromHints(hintsRevealed) {
+      const safeHints = clampInt(hintsRevealed, 0, 10, 0);
+      const map = { 0: 10.0, 1: 8.5, 2: 7.0, 3: 5.5 };
+      return map[Math.min(safeHints, 3)] ?? 5.5;
+    },
+
+    recordLabSuccess(moduleId, labId) {
+      const lState = this.getLabState(moduleId, labId);
+      const earned = this.calculateScoreFromHints(lState.hintsRevealed);
+      lState.completed = true;
+      lState.attempts += 1;
+      lState.score = earned;
+      lState.bestScore = Math.max(lState.bestScore || 0, earned);
+      lState.completedAt = new Date().toISOString();
+      this.saveState();
+      return earned;
+    },
+
+    recordLabFailure(moduleId, labId) {
+      const lState = this.getLabState(moduleId, labId);
+      lState.attempts += 1;
+      this.saveState();
+    },
+
+    revealNextHint(moduleId, labId, maxHints) {
+      const lState = this.getLabState(moduleId, labId);
+      if (lState.hintsRevealed < maxHints) {
+        lState.hintsRevealed += 1;
+        this.saveState();
+      }
+      return lState.hintsRevealed;
+    },
+
+    resetLabProgress(moduleId, labId) {
+      const mState = this.getModuleState(moduleId);
+      mState.labs[labId] = {
+        completed: false,
+        score: 0,
+        bestScore: mState.labs[labId]?.bestScore || 0,
+        attempts: 0,
+        hintsRevealed: 0,
+        completedAt: null
+      };
+      this.saveState();
+    },
+
+    getModuleMetrics(mod) {
+      const mState = this.getModuleState(mod.id);
+      const totalLabs = mod.labs.length;
+      let completedLabs = 0;
+      let sumLabScores = 0;
+
+      mod.labs.forEach(lab => {
+        const ls = mState.labs[lab.id];
+        if (ls && ls.completed) {
+          completedLabs += 1;
+          sumLabScores += ls.bestScore || ls.score || 0;
+        }
+      });
+
+      const labsAvg = totalLabs > 0 ? sumLabScores / totalLabs : 0;
+      const examScore = mState.exam && mState.exam.submitted ? mState.exam.score : null;
+      const finalGrade = examScore !== null
+        ? (labsAvg * 0.4) + (examScore * 0.6)
+        : (labsAvg * 0.4);
+
+      const totalSteps = totalLabs + 1;
+      const doneSteps = completedLabs + (examScore !== null ? 1 : 0);
+      const progressPct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0;
+
+      return {
+        totalLabs,
+        completedLabs,
+        labsAvg,
+        examScore,
+        finalGrade,
+        progressPct
+      };
+    },
+
+    toast(message) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    },
+
+    bindGlobalEvents() {
+      document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const view = btn.getAttribute('data-view');
+          this.activeLabId = null;
+          this.renderView(view);
+          document.getElementById('sidebar').classList.remove('open');
+        });
+      });
+
+      const mobileBtn = document.getElementById('mobile-menu-btn');
+      if (mobileBtn) {
+        mobileBtn.addEventListener('click', () => {
+          document.getElementById('sidebar').classList.toggle('open');
+        });
+      }
+
+      document.getElementById('btn-export-progress').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(this.state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'labsec-progresso.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        this.toast('Progresso exportado em JSON.');
+      });
+
+      const fileInput = document.getElementById('import-file-input');
+      document.getElementById('btn-import-progress').addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (ev) => {
+        const file = ev.target.files[0];
+        if (!file) return;
+        if (file.size > MAX_IMPORT_BYTES) {
+          this.toast('Arquivo muito grande. Limite máximo: 256 KB.');
+          fileInput.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.modules) {
+              this.state = this.sanitizeState(parsed);
+              if (this.state.activePhaseId && this.isPhaseAvailable(this.state.activePhaseId)) {
+                this.activePhaseId = this.state.activePhaseId;
+              }
+              const phaseMods = this.getPhaseModules(this.activePhaseId);
+              if (!phaseMods.some(m => m.id === this.activeModuleId) || !this.isModuleUnlocked(this.activeModuleId)) {
+                this.activeModuleId = phaseMods.length > 0 ? phaseMods[0].id : this.modules[0].id;
+              }
+              this.saveState();
+              this.renderPhaseSelector();
+              this.renderModuleSelector();
+              this.renderView(this.activeView);
+              this.toast('Progresso validado e importado com sucesso.');
+            } else {
+              this.toast('Estrutura de arquivo JSON inválida.');
+            }
+          } catch (err) {
+            this.toast('Falha ao ler arquivo JSON.');
+          }
+        };
+        reader.readAsText(file);
+        fileInput.value = '';
+      });
+
+      document.getElementById('btn-reset-progress').addEventListener('click', () => {
+        const mod = this.getActiveModule();
+        if (confirm(`Deseja apagar todo o progresso salvo do ${mod.code}?`)) {
+          delete this.state.modules[mod.id];
+          const phaseMods = this.getPhaseModules(this.activePhaseId);
+          if (!this.isModuleUnlocked(this.activeModuleId)) {
+            this.activeModuleId = phaseMods.length > 0 ? phaseMods[0].id : this.modules[0].id;
+          }
+          this.saveState();
+          this.activeLabId = null;
+          this.renderModuleSelector();
+          this.renderView('dashboard');
+          this.toast('Progresso do módulo resetado.');
+        }
+      });
+    },
+
+    renderPhaseSelector() {
+      const container = document.getElementById('phase-selector-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      this.phases.forEach(phase => {
+        const mods = this.getPhaseModules(phase.id);
+        const available = mods.length > 0;
+        const isActive = phase.id === this.activePhaseId;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `phase-item-btn ${isActive ? 'active' : ''} ${available ? '' : 'coming-soon'}`;
+
+        const codeSpan = document.createElement('span');
+        codeSpan.className = 'phase-item-code';
+        codeSpan.textContent = phase.code;
+
+        const subSpan = document.createElement('span');
+        subSpan.className = 'phase-item-sub';
+        subSpan.textContent = available ? `${mods.length} módulo${mods.length > 1 ? 's' : ''}` : 'Em breve';
+
+        btn.appendChild(codeSpan);
+        btn.appendChild(subSpan);
+
+        btn.addEventListener('click', () => {
+          if (!available) {
+            this.toast(`${phase.code} marcada como Em breve. Consulte Planos & Fases.`);
+            return;
+          }
+          if (this.activePhaseId === phase.id) return;
+          this.activePhaseId = phase.id;
+          this.activeModuleId = mods[0].id;
+          this.activeLabId = null;
+          this.saveState();
+          this.renderPhaseSelector();
+          this.renderModuleSelector();
+          this.updateSidebarStats();
+          this.renderView('dashboard');
+        });
+
+        container.appendChild(btn);
+      });
+    },
+
+    renderModuleSelector() {
+      const container = document.getElementById('module-selector-list');
+      container.innerHTML = '';
+      const phaseMods = this.getPhaseModules(this.activePhaseId);
+
+      const labelEl = document.getElementById('sidebar-modules-label');
+      if (labelEl) {
+        const phase = this.getActivePhase();
+        labelEl.textContent = `MÓDULOS • ${phase.code} (${phaseMods.length})`;
+      }
+
+      phaseMods.forEach(mod => {
+        const unlocked = this.isModuleUnlocked(mod.id);
+        const req = this.getUnlockRequirement(mod.id);
+        const mState = this.getModuleState(mod.id);
+        const passed = Boolean(mState.exam && mState.exam.submitted && mState.exam.score >= (mod.exam?.passingScore ?? 7.0));
+        const scopeLabel = this.getModuleScopeLabel(mod);
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `module-item-btn ${mod.id === this.activeModuleId ? 'active' : ''} ${unlocked ? '' : 'locked'}`;
+
+        const codeSpan = document.createElement('span');
+        codeSpan.className = 'module-item-code';
+        codeSpan.textContent = `${unlocked ? (passed ? '✓ ' : '') : '🔒 '}${mod.code}${scopeLabel ? ' • ' + scopeLabel : ''}`;
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'module-item-name';
+        nameSpan.textContent = mod.shortTitle;
+
+        btn.appendChild(codeSpan);
+        btn.appendChild(nameSpan);
+
+        if (!unlocked && req) {
+          const lockNote = document.createElement('span');
+          lockNote.className = 'module-lock-note';
+          lockNote.textContent = `Prova ${req.prevMod.code} >= ${req.passingScore.toFixed(1)}`;
+          btn.appendChild(lockNote);
+        }
+
+        btn.addEventListener('click', () => {
+          if (!unlocked) {
+            this.toast(`${mod.code} bloqueado. Tire nota >= ${req.passingScore.toFixed(1)} na Prova Final do ${req.prevMod.code}.`);
+            return;
+          }
+          this.activeModuleId = mod.id;
+          this.activeLabId = null;
+          this.renderModuleSelector();
+          this.updateSidebarStats();
+          this.renderView('dashboard');
+        });
+        container.appendChild(btn);
+      });
+    },
+
+    updateSidebarStats() {
+      const mod = this.getActiveModule();
+      if (!mod) return;
+      const metrics = this.getModuleMetrics(mod);
+
+      document.getElementById('nav-labs-progress').textContent = `${metrics.completedLabs}/${metrics.totalLabs}`;
+      document.getElementById('nav-exam-badge').textContent =
+        metrics.examScore !== null ? `${metrics.examScore.toFixed(1)}` : '—';
+      document.getElementById('sidebar-module-grade').textContent = `${metrics.finalGrade.toFixed(1)} / 10`;
+      document.getElementById('sidebar-progress-bar').style.width = `${metrics.progressPct}%`;
+      document.getElementById('sidebar-progress-sub').textContent = `${metrics.progressPct}% concluído`;
+    },
+
+    setHeader(breadcrumb, title) {
+      document.getElementById('topbar-breadcrumb').textContent = breadcrumb;
+      document.getElementById('topbar-title').textContent = title;
+    },
+
+    renderView(view) {
+      this.activeView = view;
+      document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-view') === view);
+      });
+
+      const phase = this.getActivePhase();
+      const mod = this.getActiveModule();
+      const viewport = document.getElementById('content-viewport');
+      viewport.innerHTML = '';
+      window.scrollTo(0, 0);
+
+      if (view === 'dashboard') {
+        this.setHeader(`${phase.code} • ${mod.code} • Visão Geral`, mod.title);
+        this.renderDashboard(viewport, mod);
+      } else if (view === 'briefing') {
+        this.setHeader(`${phase.code} • ${mod.code} • Base Técnica`, 'Base Técnica & Exemplos Visuais');
+        this.renderBriefing(viewport, mod);
+      } else if (view === 'labs') {
+        if (this.activeLabId) {
+          const lab = mod.labs.find(l => l.id === this.activeLabId);
+          if (lab) {
+            this.setHeader(`${phase.code} • ${mod.code} • Laboratório ${lab.code}`, lab.title);
+            window.NetSecLabRenderers.renderLabWorkspace(viewport, mod, lab);
+            return;
+          }
+        }
+        this.setHeader(`${phase.code} • ${mod.code} • Laboratórios Práticos`, 'Bancada de Laboratórios Interativos');
+        this.renderLabsCatalog(viewport, mod);
+      } else if (view === 'exam') {
+        this.setHeader(`${phase.code} • ${mod.code} • Avaliação Final`, `Prova Final — ${mod.shortTitle}`);
+        this.renderExamView(viewport, mod);
+      } else if (view === 'roadmap') {
+        this.setHeader('Plataforma Modular • Planos de Estudo', 'Planos de Estudo por Fases e Módulos');
+        this.renderRoadmap(viewport);
+      }
+    },
+
+    renderDashboard(viewport, mod) {
+      const metrics = this.getModuleMetrics(mod);
+      const scopeLabel = this.getModuleScopeLabel(mod);
+
+      const labRows = mod.labs.map(lab => {
+        const ls = this.getLabState(mod.id, lab.id);
+        const safeHints = clampInt(ls.hintsRevealed, 0, 10, 0);
+        const safeBest = clampNum(ls.bestScore, 0, 10, 0);
+        const diffClass = lab.difficulty === 'Básico' ? 'badge-basic' : lab.difficulty === 'Intermediário' ? 'badge-inter' : 'badge-adv';
+        return `
+          <tr>
+            <td><strong>${this.escapeHtml(lab.code)}</strong></td>
+            <td>${this.escapeHtml(lab.title)}</td>
+            <td><span class="badge ${diffClass}">${this.escapeHtml(lab.difficulty)}</span></td>
+            <td>${ls.completed ? '<span class="badge badge-basic">Concluído</span>' : '<span class="badge badge-muted">Pendente</span>'}</td>
+            <td style="font-family:var(--font-mono)">${safeHints}/${lab.hints.length}</td>
+            <td style="font-family:var(--font-mono);font-weight:700;color:${ls.completed ? 'var(--accent-emerald)' : 'var(--text-muted)'}">
+              ${ls.completed ? safeBest.toFixed(1) : '—'}
+            </td>
+            <td>
+              <button class="btn btn-secondary" style="padding:5px 10px;font-size:12px" data-open-lab="${this.escapeHtml(lab.id)}">
+                ${ls.completed ? 'Revisar' : 'Abrir Lab'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      viewport.innerHTML = `
+        <div class="grid-4">
+          <div class="kpi-card">
+            <div class="kpi-label">Laboratórios Concluídos</div>
+            <div class="kpi-value" style="color:var(--accent-cyan)">${metrics.completedLabs}/${metrics.totalLabs}</div>
+            <div class="kpi-desc">3 níveis de dificuldade</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Média nos Labs (40%)</div>
+            <div class="kpi-value" style="color:var(--accent-blue)">${metrics.labsAvg.toFixed(1)}</div>
+            <div class="kpi-desc">Escala 0.0 a 10.0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Prova Final (60%)</div>
+            <div class="kpi-value" style="color:${metrics.examScore !== null && metrics.examScore >= 7 ? 'var(--accent-emerald)' : 'var(--accent-amber)'}">
+              ${metrics.examScore !== null ? metrics.examScore.toFixed(1) : '—'}
+            </div>
+            <div class="kpi-desc">${metrics.examScore !== null ? (metrics.examScore >= 7 ? 'Aprovado (>= 7.0)' : 'Reforço necessário') : 'Ainda não realizada'}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Nota Final do Módulo</div>
+            <div class="kpi-value" style="color:var(--accent-emerald)">${metrics.finalGrade.toFixed(1)}</div>
+            <div class="kpi-desc">Mínimo para domínio: 7.0</div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:22px">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Escopo do ${this.escapeHtml(mod.code)}</div>
+                <div class="card-subtitle">Foco Técnico: ${this.escapeHtml(scopeLabel)}</div>
+              </div>
+              <span class="badge badge-cyan">Verificado RFC/IEEE/NIST</span>
+            </div>
+            <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:14px">${this.escapeHtml(mod.description)}</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn btn-primary" id="dash-go-labs">Iniciar Laboratórios</button>
+              <button class="btn btn-secondary" id="dash-go-briefing">Estudar Base Técnica &amp; Visual</button>
+              <button class="btn btn-emerald" id="dash-go-exam">Ir para Prova Final</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Regra Pedagógica (Zero Spoiler)</div>
+                <div class="card-subtitle">Como o sistema avalia seus erros e dicas</div>
+              </div>
+            </div>
+            <ul style="padding-left:18px;font-size:13px;color:var(--text-secondary);display:flex;flex-direction:column;gap:6px">
+              <li><strong>Erro não mostra resposta:</strong> o sistema indica quantos requisitos falharam e mantém o desafio aberto.</li>
+              <li><strong>Dicas em 3 níveis:</strong> libere dicas progressivas (Nível 1, 2 e 3) quando travar.</li>
+              <li><strong>Pontuação por autonomia:</strong> 0 dicas = <code>10.0</code> | 1 dica = <code>8.5</code> | 2 dicas = <code>7.0</code> | 3 dicas = <code>5.5</code>.</li>
+              <li><strong>Precisão técnica:</strong> todos os conceitos seguem normas públicas (RFCs, IEEE 802, NIST, ISO/IEC e certificações de mercado).</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Boletim de Laboratórios</div>
+              <div class="card-subtitle">Acompanhe seu desempenho prático por nível</div>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Laboratório</th>
+                  <th>Nível</th>
+                  <th>Status</th>
+                  <th>Dicas</th>
+                  <th>Melhor Nota</th>
+                  <th>Ação</th>
+                </tr>
+              </thead>
+              <tbody>${labRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      viewport.querySelector('#dash-go-labs').addEventListener('click', () => this.renderView('labs'));
+      viewport.querySelector('#dash-go-briefing').addEventListener('click', () => this.renderView('briefing'));
+      viewport.querySelector('#dash-go-exam').addEventListener('click', () => this.renderView('exam'));
+      viewport.querySelectorAll('[data-open-lab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.activeLabId = btn.getAttribute('data-open-lab');
+          this.renderView('labs');
+        });
+      });
+    },
+
+    renderBriefing(viewport, mod) {
+      const visuals = this.getVisuals(mod);
+      const visualsHtml = visuals.map(v => `
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-header">
+            <div>
+              <div class="card-title">${this.escapeHtml(v.title)}</div>
+              <div class="card-subtitle">${this.escapeHtml(v.subtitle)}</div>
+            </div>
+            <span class="badge badge-cyan">${this.escapeHtml(v.badge)}</span>
+          </div>
+          <div class="visual-svg-frame">
+            ${v.svg}
+          </div>
+        </div>
+      `).join('');
+
+      const sectionsHtml = (mod.studySections || []).map(sec => `
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-header">
+            <div>
+              <div class="card-title">${this.escapeHtml(sec.title)}</div>
+              <div class="card-subtitle">${this.escapeHtml(sec.source)}</div>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
+            ${sec.cards.map(c => `
+              <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:14px">
+                <div style="font-size:13.5px;font-weight:700;color:var(--accent-cyan);margin-bottom:6px">${this.escapeHtml(c.heading)}</div>
+                <p style="font-size:13px;color:var(--text-secondary)">${this.escapeHtml(c.body)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      const topInteractiveHtml = mod.osiReference
+        ? `
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Inspetor Interativo: Modelo OSI (7) vs. TCP/IP (4)</div>
+              <div class="card-subtitle">Clique em qualquer camada para inspecionar função, PDU, protocolos e dispositivos reais</div>
+            </div>
+            <span class="badge badge-cyan">ISO/IEC 7498-1 &amp; RFC 1122</span>
+          </div>
+          <div class="osi-stack-interactive">
+            <div id="osi-stack-list"></div>
+            <div class="card" id="osi-detail-box" style="background:var(--bg-surface)"></div>
+          </div>
+        </div>`
+        : mod.interactiveInspector
+          ? `
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-header">
+            <div>
+              <div class="card-title">${this.escapeHtml(mod.interactiveInspector.title)}</div>
+              <div class="card-subtitle">${this.escapeHtml(mod.interactiveInspector.subtitle)}</div>
+            </div>
+            <span class="badge badge-cyan">${this.escapeHtml(mod.interactiveInspector.badge)}</span>
+          </div>
+          <div class="osi-stack-interactive">
+            <div id="osi-stack-list"></div>
+            <div class="card" id="osi-detail-box" style="background:var(--bg-surface)"></div>
+          </div>
+        </div>`
+          : '';
+
+      viewport.innerHTML = `
+        ${topInteractiveHtml}
+        ${visualsHtml}
+        ${sectionsHtml}
+      `;
+
+      const osiList = viewport.querySelector('#osi-stack-list');
+      const osiDetail = viewport.querySelector('#osi-detail-box');
+
+      if (mod.osiReference && osiList && osiDetail) {
+        const showLayer = (idx) => {
+          const layer = mod.osiReference[idx];
+          osiList.querySelectorAll('.osi-layer-row').forEach((el, i) => {
+            el.classList.toggle('active', i === idx);
+          });
+          osiDetail.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <span class="badge badge-cyan">Camada ${this.escapeHtml(layer.num)} OSI</span>
+              <span class="badge badge-muted">TCP/IP: ${this.escapeHtml(layer.tcpip)}</span>
+            </div>
+            <h3 style="font-size:18px;margin-bottom:8px">${this.escapeHtml(layer.name)}</h3>
+            <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:12px">${this.escapeHtml(layer.summary)}</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12.5px">
+              <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
+                <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">PDU DA CAMADA</div>
+                <div style="font-weight:700;color:var(--accent-emerald);margin-top:3px">${this.escapeHtml(layer.pdu)}</div>
+              </div>
+              <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
+                <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">ENDEREÇAMENTO</div>
+                <div style="font-weight:700;color:var(--accent-amber);margin-top:3px">${this.escapeHtml(layer.addressing)}</div>
+              </div>
+              <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
+                <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">PROTOCOLOS / PADRÕES</div>
+                <div style="color:var(--text-primary);margin-top:3px">${this.escapeHtml(layer.protocols)}</div>
+              </div>
+              <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
+                <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">DISPOSITIVOS / HARDWARE</div>
+                <div style="color:var(--text-primary);margin-top:3px">${this.escapeHtml(layer.devices)}</div>
+              </div>
+            </div>
+          `;
+        };
+
+        mod.osiReference.forEach((layer, idx) => {
+          const row = document.createElement('div');
+          row.className = 'osi-layer-row';
+          row.innerHTML = `
+            <span style="font-family:var(--font-mono);font-weight:700;color:var(--accent-cyan)">L${this.escapeHtml(layer.num)}</span>
+            <strong>${this.escapeHtml(layer.name)}</strong>
+            <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);text-align:right">${this.escapeHtml(layer.tcpip)}</span>
+          `;
+          row.addEventListener('click', () => showLayer(idx));
+          osiList.appendChild(row);
+        });
+        showLayer(0);
+      } else if (mod.interactiveInspector && osiList && osiDetail) {
+        const items = mod.interactiveInspector.items;
+        const showItem = (idx) => {
+          const it = items[idx];
+          osiList.querySelectorAll('.osi-layer-row').forEach((el, i) => {
+            el.classList.toggle('active', i === idx);
+          });
+          osiDetail.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+              <span class="badge badge-cyan">${this.escapeHtml(it.code)}</span>
+              <span class="badge badge-muted">${this.escapeHtml(it.tag)}</span>
+            </div>
+            <h3 style="font-size:17px;margin-bottom:8px">${this.escapeHtml(it.title)}</h3>
+            <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:12px">${this.escapeHtml(it.summary)}</p>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12.5px">
+              ${it.specs.map(s => `
+                <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
+                  <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">${this.escapeHtml(s.k)}</div>
+                  <div style="font-weight:600;color:var(--text-primary);margin-top:3px">${this.escapeHtml(s.v)}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+        };
+
+        items.forEach((it, idx) => {
+          const row = document.createElement('div');
+          row.className = 'osi-layer-row';
+          row.innerHTML = `
+            <span style="font-family:var(--font-mono);font-weight:700;color:var(--accent-cyan);font-size:12px">${this.escapeHtml(it.code)}</span>
+            <strong>${this.escapeHtml(it.title)}</strong>
+            <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);text-align:right">${this.escapeHtml(it.tag)}</span>
+          `;
+          row.addEventListener('click', () => showItem(idx));
+          osiList.appendChild(row);
+        });
+        showItem(0);
+      }
+    },
+
+    renderLabsCatalog(viewport, mod) {
+      const filters = ['all', 'Básico', 'Intermediário', 'Avançado'];
+      const filtered = this.activeLabFilter === 'all'
+        ? mod.labs
+        : mod.labs.filter(l => l.difficulty === this.activeLabFilter);
+
+      const typeNames = {
+        'cable-connect': 'Conexão Física & Topologia',
+        'layer-match': 'Patch Panel (Ligações)',
+        'packet-builder': 'Encapsulamento TCP/IP',
+        'troubleshoot': 'Diagnóstico de Incidentes',
+        'config-matrix': 'Cálculo & Configuração Real',
+        'rule-builder': 'Simulador ACL / Firewall'
+      };
+
+      viewport.innerHTML = `
+        <div class="lab-toolbar" style="margin-bottom:18px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${filters.map(f => `
+              <button class="btn ${this.activeLabFilter === f ? 'btn-primary' : 'btn-secondary'}" data-filter="${this.escapeHtml(f)}" style="padding:7px 13px;font-size:12.5px">
+                ${f === 'all' ? 'Todos os Níveis' : this.escapeHtml(f)}
+              </button>
+            `).join('')}
+          </div>
+          <div style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted)">
+            Clique em um laboratório para abrir a bancada prática
+          </div>
+        </div>
+
+        <div class="lab-list-grid">
+          ${filtered.map(lab => {
+            const ls = this.getLabState(mod.id, lab.id);
+            const safeBest = clampNum(ls.bestScore, 0, 10, 0);
+            const diffClass = lab.difficulty === 'Básico' ? 'badge-basic' : lab.difficulty === 'Intermediário' ? 'badge-inter' : 'badge-adv';
+            return `
+              <div class="lab-card ${ls.completed ? 'completed' : ''}">
+                <div class="lab-card-top">
+                  <span class="badge ${diffClass}">${this.escapeHtml(lab.difficulty)}</span>
+                  <span class="badge badge-cyan">${this.escapeHtml(typeNames[lab.type] || lab.type)}</span>
+                </div>
+                <div class="lab-card-title">${this.escapeHtml(lab.code)} — ${this.escapeHtml(lab.title)}</div>
+                <div class="lab-card-desc">${this.escapeHtml(lab.summary)}</div>
+                <div class="lab-card-meta">
+                  <span>Foco: ${this.escapeHtml(lab.source)}</span>
+                  <span style="color:${ls.completed ? 'var(--accent-emerald)' : 'var(--text-muted)'}">
+                    ${ls.completed ? `Nota: ${safeBest.toFixed(1)}/10` : 'Não concluído'}
+                  </span>
+                </div>
+                <button class="btn ${ls.completed ? 'btn-secondary' : 'btn-primary'}" data-start-lab="${this.escapeHtml(lab.id)}">
+                  ${ls.completed ? 'Abrir Novamente' : 'Iniciar Laboratório'}
+                </button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      viewport.querySelectorAll('[data-filter]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.activeLabFilter = btn.getAttribute('data-filter');
+          this.renderLabsCatalog(viewport, mod);
+        });
+      });
+
+      viewport.querySelectorAll('[data-start-lab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.activeLabId = btn.getAttribute('data-start-lab');
+          this.renderView('labs');
+        });
+      });
+    },
+
+    renderExamView(viewport, mod) {
+      const mState = this.getModuleState(mod.id);
+      const exam = mState.exam;
+      const questions = mod.exam.questions;
+
+      if (!exam.started && !exam.submitted) {
+        viewport.innerHTML = `
+          <div class="card" style="max-width:760px;margin:0 auto">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Prova Final — ${this.escapeHtml(mod.code)}: ${this.escapeHtml(mod.shortTitle)}</div>
+                <div class="card-subtitle">${questions.length} questões objetivas de nível técnico (RFC / IEEE / NIST / CCNA)</div>
+              </div>
+              <span class="badge badge-adv">Sem Dicas</span>
+            </div>
+            <p style="font-size:14px;color:var(--text-secondary);margin-bottom:16px">
+              Esta avaliação valida seu domínio prático e conceitual em <strong>${this.escapeHtml(mod.title)}</strong>, segundo padrões técnicos oficiais de mercado.
+            </p>
+            <ul style="padding-left:20px;font-size:13.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:6px;margin-bottom:20px">
+              <li><strong>Critério de aprovação:</strong> nota mínima <code>7.0 / 10.0</code>.</li>
+              <li><strong>Peso no módulo:</strong> a prova compõe <code>60%</code> da nota final do módulo.</li>
+              <li><strong>Revisão técnica:</strong> após enviar a prova, o sistema exibe o gabarito comentado com justificativa normativa.</li>
+              <li><strong>Recomendação:</strong> conclua os ${mod.labs.length} laboratórios práticos antes de iniciar a prova.</li>
+            </ul>
+            <div style="display:flex;gap:12px">
+              <button class="btn btn-emerald" id="btn-start-exam">Iniciar Prova Final</button>
+              <button class="btn btn-secondary" id="btn-back-labs">Voltar aos Laboratórios</button>
+            </div>
+          </div>
+        `;
+        viewport.querySelector('#btn-start-exam').addEventListener('click', () => {
+          exam.started = true;
+          exam.answers = {};
+          this.saveState();
+          this.renderExamView(viewport, mod);
+        });
+        viewport.querySelector('#btn-back-labs').addEventListener('click', () => this.renderView('labs'));
+        return;
+      }
+
+      if (exam.submitted) {
+        const passingScore = mod.exam?.passingScore ?? 7.0;
+        const safeScore = clampNum(exam.score, 0, 10, 0);
+        const safeCorrect = clampInt(exam.correctCount, 0, questions.length, 0);
+        const passed = safeScore >= passingScore;
+        const nextMod = this.getNextModule(mod.id);
+        const phaseMods = this.getPhaseModules(mod.phaseId);
+        const topicStats = {};
+        questions.forEach(q => {
+          if (!topicStats[q.topic]) topicStats[q.topic] = { total: 0, ok: 0 };
+          topicStats[q.topic].total += 1;
+          if (exam.answers[q.id] === q.correctIndex) topicStats[q.topic].ok += 1;
+        });
+
+        const letters = ['A', 'B', 'C', 'D'];
+        const unlockBannerHtml = nextMod
+          ? passed
+            ? `<div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.45);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+                 <div style="font-size:13.5px;color:#a7f3d0"><strong>🔓 ${this.escapeHtml(nextMod.code)} desbloqueado!</strong> Você atingiu a nota de corte (${passingScore.toFixed(1)}) e liberou <strong>${this.escapeHtml(nextMod.shortTitle)}</strong>.</div>
+                 <button class="btn btn-primary" id="btn-go-next-mod">Avançar para ${this.escapeHtml(nextMod.code)} →</button>
+               </div>`
+            : `<div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);font-size:13px;color:#fecaca">
+                 <strong>🔒 ${this.escapeHtml(nextMod.code)} permanece bloqueado.</strong> Atinga pelo menos <strong>${passingScore.toFixed(1)} / 10.0</strong> nesta prova para desbloquear o próximo módulo.
+               </div>`
+          : passed
+            ? `<div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.45);font-size:13.5px;color:#a7f3d0">
+                 <strong>🏆 Fase concluída!</strong> Você concluiu todos os ${phaseMods.length} módulos desta fase com aprovação na prova final.
+               </div>`
+            : '';
+
+        viewport.innerHTML = `
+          <div class="card" style="margin-bottom:20px;border-color:${passed ? 'var(--accent-emerald)' : 'var(--accent-rose)'}">
+            <div class="card-header">
+              <div>
+                <div class="card-title">Resultado da Prova Final</div>
+                <div class="card-subtitle">${safeCorrect} de ${questions.length} questões corretas • Nota de corte: ${passingScore.toFixed(1)}</div>
+              </div>
+              <span class="badge ${passed ? 'badge-basic' : 'badge-adv'}">${passed ? 'APROVADO' : 'REVISAR BASE'}</span>
+            </div>
+            <div style="display:flex;align-items:baseline;gap:14px;margin-bottom:16px">
+              <div style="font-size:40px;font-weight:800;font-family:var(--font-mono);color:${passed ? 'var(--accent-emerald)' : 'var(--accent-rose)'}">
+                ${safeScore.toFixed(1)} <span style="font-size:18px;color:var(--text-muted)">/ 10.0</span>
+              </div>
+            </div>
+            ${unlockBannerHtml}
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:16px">
+              ${Object.entries(topicStats).map(([topic, st]) => `
+                <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:10px 12px">
+                  <div style="font-size:11px;font-family:var(--font-mono);color:var(--text-muted)">${this.escapeHtml(topic)}</div>
+                  <div style="font-size:16px;font-weight:700;font-family:var(--font-mono);margin-top:4px;color:${st.ok === st.total ? 'var(--accent-emerald)' : 'var(--accent-amber)'}">
+                    ${st.ok}/${st.total} (${Math.round((st.ok / st.total) * 100)}%)
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <button class="btn btn-secondary" id="btn-retake-exam">Refazer Prova Final</button>
+          </div>
+
+          <h3 style="margin-bottom:14px;font-size:16px">Revisão Técnica Detalhada</h3>
+          ${questions.map((q, idx) => {
+            const userAns = exam.answers[q.id];
+            const isOk = userAns === q.correctIndex;
+            return `
+              <div class="exam-question-card" style="border-color:${isOk ? 'rgba(16,185,129,0.45)' : 'rgba(244,63,94,0.45)'}">
+                <div class="exam-q-meta">
+                  <span>QUESTÃO ${idx + 1} • ${this.escapeHtml(q.topic)}</span>
+                  <span class="badge ${isOk ? 'badge-basic' : 'badge-adv'}">${isOk ? 'Correta' : 'Incorreta'}</span>
+                </div>
+                <div class="exam-q-text">${this.escapeHtml(q.question)}</div>
+                <div class="exam-options">
+                  ${q.options.map((opt, oi) => {
+                    let cls = '';
+                    if (oi === q.correctIndex) cls = 'correct';
+                    else if (oi === userAns && !isOk) cls = 'wrong';
+                    return `
+                      <div class="exam-option ${cls}" style="cursor:default">
+                        <span class="exam-opt-letter">${letters[oi]}</span>
+                        <span>${this.escapeHtml(opt)}</span>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+                <div class="exam-explanation">
+                  <strong>Justificativa Técnica (${this.escapeHtml(q.reference)}):</strong> ${this.escapeHtml(q.explanation)}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        `;
+
+        const nextBtn = viewport.querySelector('#btn-go-next-mod');
+        if (nextBtn && nextMod) {
+          nextBtn.addEventListener('click', () => {
+            this.activeModuleId = nextMod.id;
+            this.activeLabId = null;
+            this.renderModuleSelector();
+            this.updateSidebarStats();
+            this.renderView('dashboard');
+          });
+        }
+
+        viewport.querySelector('#btn-retake-exam').addEventListener('click', () => {
+          exam.started = true;
+          exam.submitted = false;
+          exam.answers = {};
+          this.saveState();
+          this.renderModuleSelector();
+          this.renderExamView(viewport, mod);
+        });
+        return;
+      }
+
+      // Active exam rendering
+      const answeredCount = Object.keys(exam.answers).length;
+      const letters = ['A', 'B', 'C', 'D'];
+
+      viewport.innerHTML = `
+        <div class="lab-toolbar" style="margin-bottom:18px">
+          <div style="font-family:var(--font-mono);font-size:13px">
+            Respondidas: <strong id="exam-answered-count" style="color:var(--accent-cyan)">${answeredCount}</strong> / ${questions.length}
+          </div>
+          <div style="display:flex;gap:10px">
+            <button class="btn btn-secondary" id="btn-cancel-exam">Pausar</button>
+            <button class="btn btn-emerald" id="btn-submit-exam">Finalizar e Corrigir Prova</button>
+          </div>
+        </div>
+
+        <div id="exam-questions-container">
+          ${questions.map((q, idx) => `
+            <div class="exam-question-card">
+              <div class="exam-q-meta">
+                <span>QUESTÃO ${idx + 1} DE ${questions.length}</span>
+                <span>${this.escapeHtml(q.topic)}</span>
+              </div>
+              <div class="exam-q-text">${this.escapeHtml(q.question)}</div>
+              <div class="exam-options">
+                ${q.options.map((opt, oi) => `
+                  <button class="exam-option ${exam.answers[q.id] === oi ? 'selected' : ''}" data-qid="${this.escapeHtml(q.id)}" data-oi="${oi}">
+                    <span class="exam-opt-letter">${letters[oi]}</span>
+                    <span>${this.escapeHtml(opt)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      viewport.querySelectorAll('.exam-option').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const qid = btn.getAttribute('data-qid');
+          const oi = parseInt(btn.getAttribute('data-oi'), 10);
+          exam.answers[qid] = oi;
+          this.saveState();
+          btn.parentElement.querySelectorAll('.exam-option').forEach(el => el.classList.remove('selected'));
+          btn.classList.add('selected');
+          document.getElementById('exam-answered-count').textContent = Object.keys(exam.answers).length;
+        });
+      });
+
+      viewport.querySelector('#btn-cancel-exam').addEventListener('click', () => {
+        this.renderView('dashboard');
+      });
+
+      viewport.querySelector('#btn-submit-exam').addEventListener('click', () => {
+        const missing = questions.length - Object.keys(exam.answers).length;
+        if (missing > 0) {
+          if (!confirm(`Ainda faltam ${missing} questão(ões) sem resposta. Deseja finalizar mesmo assim?`)) {
+            return;
+          }
+        }
+        let ok = 0;
+        questions.forEach(q => {
+          if (exam.answers[q.id] === q.correctIndex) ok += 1;
+        });
+        exam.correctCount = ok;
+        exam.totalQuestions = questions.length;
+        exam.score = Number(((ok / questions.length) * 10).toFixed(1));
+        exam.submitted = true;
+        exam.started = false;
+        exam.completedAt = new Date().toISOString();
+        this.saveState();
+        this.renderModuleSelector();
+        this.renderExamView(viewport, mod);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    },
+
+    renderRoadmap(viewport) {
+      let totalLabsAll = 0;
+      let doneLabsAll = 0;
+      let examsDone = 0;
+      let sumGrades = 0;
+      let unlockedCount = 0;
+
+      this.modules.forEach(mod => {
+        const met = this.getModuleMetrics(mod);
+        if (this.isModuleUnlocked(mod.id)) unlockedCount += 1;
+        totalLabsAll += met.totalLabs;
+        doneLabsAll += met.completedLabs;
+        if (met.examScore !== null) examsDone += 1;
+        sumGrades += met.finalGrade;
+      });
+
+      const globalAvg = this.modules.length > 0 ? sumGrades / this.modules.length : 0;
+
+      const phasesHtml = this.phases.map(phase => {
+        const phaseMods = this.getPhaseModules(phase.id);
+        const available = phaseMods.length > 0;
+
+        if (!available) {
+          return `
+            <div class="card phase-roadmap-block phase-coming-soon">
+              <div class="card-header" style="margin-bottom:6px">
+                <div>
+                  <div class="card-title">${this.escapeHtml(phase.code)} — ${this.escapeHtml(phase.title)}</div>
+                  <div class="card-subtitle">${this.escapeHtml(phase.description || '')}</div>
+                </div>
+                <span class="badge badge-muted">Em breve</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const modItemsHtml = phaseMods.map(mod => {
+          const met = this.getModuleMetrics(mod);
+          const unlocked = this.isModuleUnlocked(mod.id);
+          const req = this.getUnlockRequirement(mod.id);
+          const isCurrent = mod.id === this.activeModuleId;
+          const scopeLabel = this.getModuleScopeLabel(mod);
+          return `
+            <div class="roadmap-item ${isCurrent ? 'active-mod' : ''} ${unlocked ? '' : 'locked-mod'}">
+              <div>
+                <div style="font-family:var(--font-mono);font-size:12px;font-weight:700;color:${unlocked ? 'var(--accent-cyan)' : 'var(--text-muted)'}">${unlocked ? '' : '🔒 '}${this.escapeHtml(mod.code)}</div>
+                <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);margin-top:3px">${this.escapeHtml(scopeLabel)}</div>
+              </div>
+              <div>
+                <div style="font-size:15px;font-weight:700;margin-bottom:4px">${this.escapeHtml(mod.title)}</div>
+                <div style="font-size:12.5px;color:var(--text-secondary)">
+                  ${unlocked
+                    ? `Labs: <strong>${met.completedLabs}/${met.totalLabs}</strong> • Prova: <strong>${met.examScore !== null ? met.examScore.toFixed(1) : '—'}</strong> • Nota Final: <strong style="color:var(--accent-emerald)">${met.finalGrade.toFixed(1)}/10</strong>`
+                    : `<span style="color:#f87171">Bloqueado — obtenha nota mínima ${req.passingScore.toFixed(1)} na Prova Final do ${this.escapeHtml(req.prevMod.code)} para liberar.</span>`}
+                </div>
+              </div>
+              <div style="text-align:right">
+                ${unlocked
+                  ? `<button class="btn ${isCurrent ? 'btn-primary' : 'btn-secondary'}" style="padding:7px 12px;font-size:12px" data-switch-phase="${this.escapeHtml(phase.id)}" data-switch-mod="${this.escapeHtml(mod.id)}">
+                      ${isCurrent ? 'Módulo Atual' : 'Abrir Módulo'}
+                     </button>`
+                  : `<span class="badge badge-adv">🔒 Bloqueado</span>`}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="card phase-roadmap-block" style="margin-bottom:20px">
+            <div class="card-header">
+              <div>
+                <div class="card-title">${this.escapeHtml(phase.code)} — ${this.escapeHtml(phase.title)}</div>
+                <div class="card-subtitle">${this.escapeHtml(phase.description || '')}</div>
+              </div>
+              <span class="badge badge-cyan">${phaseMods.length} Módulos Ativos</span>
+            </div>
+            <div class="roadmap-list">
+              ${modItemsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      viewport.innerHTML = `
+        <div class="grid-4">
+          <div class="kpi-card">
+            <div class="kpi-label">Módulos Liberados</div>
+            <div class="kpi-value" style="color:var(--accent-cyan)">${unlockedCount}/${this.modules.length}</div>
+            <div class="kpi-desc">Libera com nota >= 7.0 na prova</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Labs Concluídos (Geral)</div>
+            <div class="kpi-value" style="color:var(--accent-blue)">${doneLabsAll}/${totalLabsAll}</div>
+            <div class="kpi-desc">Progressão Básico → Avançado</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Provas Finalizadas</div>
+            <div class="kpi-value" style="color:var(--accent-amber)">${examsDone}/${this.modules.length}</div>
+            <div class="kpi-desc">Nota de corte: 7.0 / 10.0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Média Geral Ativa</div>
+            <div class="kpi-value" style="color:var(--accent-emerald)">${globalAvg.toFixed(1)}</div>
+            <div class="kpi-desc">Escala 0.0 a 10.0</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px">
+          <div class="card-title" style="margin-bottom:6px">Arquitetura Modular por Fases e Planos de Estudo</div>
+          <p style="font-size:13.5px;color:var(--text-secondary)">
+            Cada fase funciona como um plano de estudos independente. Dentro de uma fase, cada módulo subsequente é desbloqueado ao atingir nota mínima <code>7.0</code> na Prova Final do módulo anterior.
+          </p>
+        </div>
+
+        ${phasesHtml}
+      `;
+
+      viewport.querySelectorAll('[data-switch-mod]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-switch-mod');
+          const targetPhase = btn.getAttribute('data-switch-phase');
+          if (!this.isModuleUnlocked(targetId)) return;
+          if (targetPhase && this.isPhaseAvailable(targetPhase)) {
+            this.activePhaseId = targetPhase;
+          }
+          this.activeModuleId = targetId;
+          this.activeLabId = null;
+          this.saveState();
+          this.renderPhaseSelector();
+          this.renderModuleSelector();
+          this.updateSidebarStats();
+          this.renderView('dashboard');
+        });
+      });
+    }
+  };
+
+  window.NetSecPlatform = NetSecPlatform;
+})();

@@ -1,0 +1,30 @@
+# Materiais de estudo locais e fontes privadas (NUNCA enviar ao GitHub)
+_materiais_locais/
+_fontes_locais/
+*.pdf
+*.docx
+*.pptx
+*.xlsx
+*.zip
+*.rar
+
+# Segredos, credenciais e certificados
+.env
+.env.*
+*.pem
+*.key
+*.crt
+*.ovpn
+*.pfx
+
+# Arquivos de sistema e editores
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+*.log
+*.tmp
+
+# Dependências locais eventuais
+node_modules/
