@@ -1061,8 +1061,11 @@
         : this.escapeHtml(v);
 
       const visuals = this.getVisuals(mod);
-      const visualsHtml = visuals.map(v => `
-        <div class="card" style="margin-bottom:18px">
+      const visualsHtml = visuals.map((v, vIdx) => {
+        const hasHotspots = v.hotspots && typeof v.hotspots === 'object' && Object.keys(v.hotspots).length > 0;
+        const hotspotKeys = hasHotspots ? Object.keys(v.hotspots) : [];
+        return `
+        <div class="card" style="margin-bottom:18px" data-visual-card="${vIdx}">
           <div class="card-header">
             <div>
               <div class="card-title">${gloss(v.title)}</div>
@@ -1070,11 +1073,28 @@
             </div>
             <span class="badge badge-cyan">${this.escapeHtml(v.badge)}</span>
           </div>
+          ${hasHotspots ? `
+            <div class="visual-interact-hint">
+              <span class="visual-hint-dot" aria-hidden="true"></span>
+              <span>Diagrama interativo: clique em qualquer bloco do desenho (ou nos botões abaixo) para ver a explicação detalhada.</span>
+            </div>
+          ` : ''}
           <div class="visual-svg-frame">
             ${v.svg}
           </div>
+          ${hasHotspots ? `
+            <div class="visual-hotspot-pills" role="tablist" aria-label="Elementos do diagrama">
+              ${hotspotKeys.map(key => `
+                <button type="button" class="visual-pill-btn" data-hotspot-pill="${this.escapeHtml(key)}">
+                  ${this.escapeHtml(v.hotspots[key].label)}
+                </button>
+              `).join('')}
+            </div>
+            <div class="visual-inspector-panel" data-visual-inspector aria-live="polite"></div>
+          ` : ''}
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       const sectionsHtml = (mod.studySections || []).map(sec => `
         <div class="card" style="margin-bottom:16px">
@@ -1140,6 +1160,64 @@
         ${visualsHtml}
         ${sectionsHtml}
       `;
+
+      // Bind interactive visual diagram hotspots
+      visuals.forEach((v, vIdx) => {
+        if (!v.hotspots || typeof v.hotspots !== 'object') return;
+        const card = viewport.querySelector(`[data-visual-card="${vIdx}"]`);
+        if (!card) return;
+        const inspector = card.querySelector('[data-visual-inspector]');
+        if (!inspector) return;
+
+        const keys = Object.keys(v.hotspots);
+        if (keys.length === 0) return;
+
+        const selectHotspot = (key) => {
+          const item = v.hotspots[key];
+          if (!item) return;
+
+          card.querySelectorAll('.visual-hotspot').forEach(el => {
+            el.classList.toggle('active', el.getAttribute('data-inspect') === key);
+          });
+          card.querySelectorAll('[data-hotspot-pill]').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-hotspot-pill') === key);
+          });
+
+          inspector.innerHTML = `
+            <div class="visual-inspector-head">
+              <div class="visual-inspector-title">${this.escapeHtml(item.title)}</div>
+              <span class="badge badge-basic">${this.escapeHtml(item.layer)}</span>
+            </div>
+            <div class="visual-inspector-grid">
+              <div class="visual-inspector-box">
+                <div class="visual-inspector-k">O QUE ACONTECE AQUI</div>
+                <div class="visual-inspector-v">${gloss(item.what)}</div>
+              </div>
+              <div class="visual-inspector-box visual-inspector-tip">
+                <div class="visual-inspector-k">PONTO DE ATENÇÃO</div>
+                <div class="visual-inspector-v">${gloss(item.tip)}</div>
+              </div>
+            </div>
+          `;
+        };
+
+        card.querySelectorAll('.visual-hotspot[data-inspect]').forEach(el => {
+          const key = el.getAttribute('data-inspect');
+          el.addEventListener('click', () => selectHotspot(key));
+          el.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              selectHotspot(key);
+            }
+          });
+        });
+
+        card.querySelectorAll('[data-hotspot-pill]').forEach(btn => {
+          btn.addEventListener('click', () => selectHotspot(btn.getAttribute('data-hotspot-pill')));
+        });
+
+        selectHotspot(v.defaultHotspot && v.hotspots[v.defaultHotspot] ? v.defaultHotspot : keys[0]);
+      });
 
       const osiList = viewport.querySelector('#osi-stack-list');
       const osiDetail = viewport.querySelector('#osi-detail-box');

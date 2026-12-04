@@ -5,51 +5,141 @@
     'mod01-fundamentos-redes': [
       {
         title: 'Exemplo Visual 1 — Encapsulamento Real e Regra de Ouro (MAC vs. IP)',
-        subtitle: 'Observe como cada camada adiciona seu cabeçalho e por que o MAC de destino muda quando o pacote sai da LAN',
-        badge: 'Camadas 1 a 7 • Wireshark',
+        subtitle: 'Clique em qualquer bloco do diagrama (como HTTP, TCP, IP, MAC, FCS ou Roteador) para entender o que acontece em cada etapa',
+        badge: 'Interativo • Camadas 1 a 7',
+        defaultHotspot: 'http',
+        hotspots: {
+          http: {
+            label: 'Dados (HTTP)',
+            title: 'Dados da Aplicação (HTTP / HTTPS)',
+            layer: 'Camada 7 • Aplicação (PDU: Dados)',
+            what: 'É a informação útil criada pelo navegador ou aplicativo (por exemplo, um pedido GET para abrir uma página web). Nessa etapa ainda não existem portas, IP nem endereço MAC.',
+            tip: 'Tudo o que vem das camadas inferiores serve apenas para embalar e entregar esses dados com segurança até o servidor.'
+          },
+          tcp: {
+            label: 'TCP (L4)',
+            title: 'TCP — Transmission Control Protocol (Segmento)',
+            layer: 'Camada 4 • Transporte (PDU: Segmento)',
+            what: 'Adiciona o cabeçalho TCP com a porta de origem (ex.: 51422), porta de destino (ex.: 443), números de sequência e controle de entrega confiável.',
+            tip: 'É o TCP que detecta segmentos perdidos e pede retransmissão. Se fosse vídeo ao vivo ou DNS simples, essa camada usaria UDP.'
+          },
+          ip: {
+            label: 'IP (L3)',
+            title: 'IP — Internet Protocol (Pacote)',
+            layer: 'Camada 3 • Rede (PDU: Pacote)',
+            what: 'Adiciona o endereço lógico IP de origem (192.168.1.10) e o IP de destino final (203.0.113.50), além do campo TTL.',
+            tip: 'Regra de ouro: os endereços IP de origem e destino permanecem os mesmos de ponta a ponta (salvo quando há NAT).'
+          },
+          mac: {
+            label: 'MAC (L2)',
+            title: 'Cabeçalho MAC — Media Access Control (Quadro)',
+            layer: 'Camada 2 • Enlace (PDU: Quadro / Frame)',
+            what: 'Adiciona o endereço físico de 48 bits da placa de rede de origem e o endereço físico do próximo salto na rede local (Switch/Gateway).',
+            tip: 'Diferente do IP, o endereço MAC só vale dentro da rede local (LAN) e é trocado toda vez que o pacote atravessa um roteador.'
+          },
+          fcs: {
+            label: 'FCS (CRC-32)',
+            title: 'FCS — Frame Check Sequence (Sequência de Verificação de Quadro)',
+            layer: 'Camada 2 • Trailer no Final do Quadro Ethernet (4 bytes / 32 bits)',
+            what: 'É um código matemático (CRC-32) calculado pela placa de rede sobre todo o quadro antes de transformá-lo em bits no cabo. A placa receptora refaz o cálculo: se o resultado não bater por ruído ou cabo ruim, o quadro corrompido é descartado.',
+            tip: 'Atenção em prova: o FCS apenas detecta erro e descarta o quadro. Quem percebe a falta e pede retransmissão é o TCP na Camada 4.'
+          },
+          host: {
+            label: 'Notebook (Origem)',
+            title: 'Host de Origem (192.168.1.10)',
+            layer: 'Origem • Encapsulamento L7 → L1',
+            what: 'Compara seu IP e máscara com o IP de destino (203.0.113.50). Ao perceber que o servidor está em outra rede, descobre via ARP o MAC do Gateway (BB:BB:BB:01).',
+            tip: 'Um computador nunca envia um quadro diretamente para o MAC de um servidor na internet — ele sempre envia para o MAC do Gateway.'
+          },
+          'gw-headers': {
+            label: 'MAC Dst vs. IP Dst',
+            title: 'Regra de Ouro na LAN: MAC do Gateway + IP do Servidor',
+            layer: 'Camada 2 (Local) + Camada 3 (Global)',
+            what: 'Dentro da rede local, o quadro sai com MAC de destino = BB:BB (Gateway) para chegar ao roteador, mas com IP de destino = 203.0.113.50 (Servidor Remoto).',
+            tip: 'Se uma questão perguntar qual MAC de destino vai no quadro para acessar a internet, a resposta é sempre o MAC do Default Gateway.'
+          },
+          router: {
+            label: 'Roteador (Gateway)',
+            title: 'Roteador / Default Gateway (Camada 3)',
+            layer: 'Camada 3 • Fronteira entre Redes',
+            what: 'Recebe o quadro Ethernet, valida o FCS, descarta o cabeçalho MAC antigo (Camada 2), consulta a tabela de rotas pelo IP 203.0.113.50 e decrementa o TTL em 1.',
+            tip: 'O quadro de Camada 2 termina no roteador. Para sair pela interface externa, o roteador cria um quadro totalmente novo.'
+          },
+          'wan-frame': {
+            label: 'Novo Quadro WAN',
+            title: 'Reencapsulamento L2 para o Próximo Salto',
+            layer: 'Camada 2 (Novo) + Camada 3 (Intacto)',
+            what: 'O roteador envolve o mesmo pacote IP (com IP Dst 203.0.113.50 intacto) dentro de um novo cabeçalho L2 (e novo FCS) direcionado ao próximo roteador do provedor.',
+            tip: 'Esse processo se repete a cada salto (hop) na internet até o pacote alcançar a rede do servidor final.'
+          },
+          server: {
+            label: 'Servidor Remoto',
+            title: 'Destino Final (203.0.113.50)',
+            layer: 'Destino • Desencapsulamento L1 → L7',
+            what: 'Recebe os bits, valida o FCS, remove o cabeçalho MAC, confirma o IP 203.0.113.50, entrega o segmento TCP à porta correta e passa os dados HTTP para a aplicação.',
+            tip: 'O desencapsulamento no destino faz exatamente o caminho inverso do encapsulamento na origem.'
+          }
+        },
         svg: `
-          <svg viewBox="0 0 920 310" class="visual-svg" role="img" aria-label="Diagrama de encapsulamento TCP/IP e regra MAC vs IP">
+          <svg viewBox="0 0 920 310" class="visual-svg" role="img" aria-label="Diagrama interativo de encapsulamento TCP/IP e regra MAC vs IP">
             <!-- Top: Encapsulation pipeline -->
-            <text x="16" y="24" fill="#a1a1aa" font-size="11.5" font-family="monospace">1) ENCAPSULAMENTO NA ORIGEM (DA APLICAÇÃO ATÉ O FIO)</text>
+            <text x="16" y="24" fill="#a1a1aa" font-size="11.5" font-family="monospace">1) ENCAPSULAMENTO NA ORIGEM (CLIQUE EM CADA BLOCO PARA INSPECIONAR)</text>
 
             <!-- L7 -->
-            <rect x="16" y="38" width="160" height="44" rx="7" fill="#18181c" stroke="#34343d" stroke-width="1.5"/>
-            <text x="96" y="57" text-anchor="middle" fill="#22c55e" font-size="11" font-family="monospace" font-weight="700">L7 — APLICAÇÃO</text>
-            <text x="96" y="73" text-anchor="middle" fill="#f4f4f5" font-size="11.5" font-family="monospace">Dados (HTTP)</text>
+            <g class="visual-hotspot" data-inspect="http" tabindex="0" role="button" aria-label="Inspecionar Dados HTTP">
+              <rect x="16" y="38" width="160" height="44" rx="7" fill="#18181c" stroke="#34343d" stroke-width="1.5"/>
+              <text x="96" y="57" text-anchor="middle" fill="#22c55e" font-size="11" font-family="monospace" font-weight="700">L7 — APLICAÇÃO</text>
+              <text x="96" y="73" text-anchor="middle" fill="#f4f4f5" font-size="11.5" font-family="monospace">Dados (HTTP)</text>
+            </g>
 
-            <path d="M 180 60 L 204 60" stroke="#71717a" stroke-width="2" marker-end="url(#arr)"/>
+            <path d="M 180 60 L 204 60" stroke="#71717a" stroke-width="2"/>
 
             <!-- L4 -->
-            <rect x="208" y="38" width="180" height="44" rx="7" fill="#18181c" stroke="#f59e0b" stroke-width="1.5"/>
-            <rect x="214" y="45" width="54" height="30" rx="4" fill="#272012" stroke="#f59e0b"/>
-            <text x="241" y="64" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace" font-weight="700">TCP</text>
-            <text x="328" y="57" text-anchor="middle" fill="#a1a1aa" font-size="10" font-family="monospace">L4 — SEGMENTO</text>
-            <text x="328" y="72" text-anchor="middle" fill="#f4f4f5" font-size="11" font-family="monospace">Portas + Dados</text>
+            <g class="visual-hotspot" data-inspect="tcp" tabindex="0" role="button" aria-label="Inspecionar TCP Camada 4">
+              <rect x="208" y="38" width="180" height="44" rx="7" fill="#18181c" stroke="#f59e0b" stroke-width="1.5"/>
+              <rect x="214" y="45" width="54" height="30" rx="4" fill="#272012" stroke="#f59e0b"/>
+              <text x="241" y="64" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace" font-weight="700">TCP</text>
+              <text x="328" y="57" text-anchor="middle" fill="#a1a1aa" font-size="10" font-family="monospace">L4 — SEGMENTO</text>
+              <text x="328" y="72" text-anchor="middle" fill="#f4f4f5" font-size="11" font-family="monospace">Portas + Dados</text>
+            </g>
 
             <path d="M 392 60 L 416 60" stroke="#71717a" stroke-width="2"/>
 
             <!-- L3 -->
-            <rect x="420" y="38" width="210" height="44" rx="7" fill="#18181c" stroke="#a855f7" stroke-width="1.5"/>
-            <rect x="426" y="45" width="44" height="30" rx="4" fill="#22142e" stroke="#a855f7"/>
-            <text x="448" y="64" text-anchor="middle" fill="#d8b4fe" font-size="10.5" font-family="monospace" font-weight="700">IP</text>
-            <rect x="474" y="45" width="44" height="30" rx="4" fill="#272012" stroke="#f59e0b"/>
-            <text x="496" y="64" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace" font-weight="700">TCP</text>
-            <text x="572" y="57" text-anchor="middle" fill="#a1a1aa" font-size="10" font-family="monospace">L3 — PACOTE</text>
-            <text x="572" y="72" text-anchor="middle" fill="#f4f4f5" font-size="11" font-family="monospace">Dados</text>
+            <g class="visual-hotspot" data-inspect="ip" tabindex="0" role="button" aria-label="Inspecionar IP Camada 3">
+              <rect x="420" y="38" width="210" height="44" rx="7" fill="#18181c" stroke="#a855f7" stroke-width="1.5"/>
+              <rect x="426" y="45" width="44" height="30" rx="4" fill="#22142e" stroke="#a855f7"/>
+              <text x="448" y="64" text-anchor="middle" fill="#d8b4fe" font-size="10.5" font-family="monospace" font-weight="700">IP</text>
+              <rect x="474" y="45" width="44" height="30" rx="4" fill="#272012" stroke="#f59e0b"/>
+              <text x="496" y="64" text-anchor="middle" fill="#fbbf24" font-size="10.5" font-family="monospace" font-weight="700">TCP</text>
+              <text x="572" y="57" text-anchor="middle" fill="#a1a1aa" font-size="10" font-family="monospace">L3 — PACOTE</text>
+              <text x="572" y="72" text-anchor="middle" fill="#f4f4f5" font-size="11" font-family="monospace">Dados</text>
+            </g>
 
             <path d="M 634 60 L 656 60" stroke="#71717a" stroke-width="2"/>
 
-            <!-- L2 -->
+            <!-- L2 frame container -->
             <rect x="660" y="38" width="244" height="44" rx="7" fill="#18181c" stroke="#22c55e" stroke-width="1.8"/>
-            <rect x="666" y="45" width="42" height="30" rx="4" fill="#0d2618" stroke="#22c55e"/>
-            <text x="687" y="64" text-anchor="middle" fill="#4ade80" font-size="10" font-family="monospace" font-weight="700">MAC</text>
-            <rect x="711" y="45" width="32" height="30" rx="4" fill="#22142e" stroke="#a855f7"/>
-            <text x="727" y="64" text-anchor="middle" fill="#d8b4fe" font-size="10" font-family="monospace" font-weight="700">IP</text>
-            <rect x="746" y="45" width="36" height="30" rx="4" fill="#272012" stroke="#f59e0b"/>
-            <text x="764" y="64" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="monospace" font-weight="700">TCP</text>
-            <text x="818" y="64" text-anchor="middle" fill="#f4f4f5" font-size="10.5" font-family="monospace">Dados</text>
-            <rect x="854" y="45" width="44" height="30" rx="4" fill="#0d2618" stroke="#22c55e"/>
-            <text x="876" y="64" text-anchor="middle" fill="#4ade80" font-size="10" font-family="monospace" font-weight="700">FCS</text>
+            <g class="visual-hotspot" data-inspect="mac" tabindex="0" role="button" aria-label="Inspecionar Cabeçalho MAC">
+              <rect x="666" y="45" width="42" height="30" rx="4" fill="#0d2618" stroke="#22c55e"/>
+              <text x="687" y="64" text-anchor="middle" fill="#4ade80" font-size="10" font-family="monospace" font-weight="700">MAC</text>
+            </g>
+            <g class="visual-hotspot" data-inspect="ip" tabindex="0" role="button" aria-label="Inspecionar Cabeçalho IP no Quadro">
+              <rect x="711" y="45" width="32" height="30" rx="4" fill="#22142e" stroke="#a855f7"/>
+              <text x="727" y="64" text-anchor="middle" fill="#d8b4fe" font-size="10" font-family="monospace" font-weight="700">IP</text>
+            </g>
+            <g class="visual-hotspot" data-inspect="tcp" tabindex="0" role="button" aria-label="Inspecionar Cabeçalho TCP no Quadro">
+              <rect x="746" y="45" width="36" height="30" rx="4" fill="#272012" stroke="#f59e0b"/>
+              <text x="764" y="64" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="monospace" font-weight="700">TCP</text>
+            </g>
+            <g class="visual-hotspot" data-inspect="http" tabindex="0" role="button" aria-label="Inspecionar Dados no Quadro">
+              <rect x="786" y="45" width="64" height="30" rx="4" fill="#141418" stroke="#34343d"/>
+              <text x="818" y="64" text-anchor="middle" fill="#f4f4f5" font-size="10.5" font-family="monospace">Dados</text>
+            </g>
+            <g class="visual-hotspot" data-inspect="fcs" tabindex="0" role="button" aria-label="Inspecionar FCS Frame Check Sequence">
+              <rect x="854" y="45" width="44" height="30" rx="4" fill="#0d2618" stroke="#22c55e" stroke-width="1.6"/>
+              <text x="876" y="64" text-anchor="middle" fill="#4ade80" font-size="10" font-family="monospace" font-weight="700">FCS</text>
+            </g>
             <text x="782" y="98" text-anchor="middle" fill="#4ade80" font-size="10.5" font-family="monospace">L2 — QUADRO (FRAME) → L1: BITS (010110...)</text>
 
             <!-- Divider -->
@@ -59,36 +149,46 @@
             <text x="16" y="142" fill="#a1a1aa" font-size="11.5" font-family="monospace">2) TRÁFEGO PARA OUTRA REDE: IP É PONTA A PONTA • MAC É SALTO A SALTO (GATEWAY)</text>
 
             <!-- Host -->
-            <rect x="16" y="160" width="185" height="74" rx="8" fill="#111114" stroke="#34343d" stroke-width="1.5"/>
-            <text x="108" y="182" text-anchor="middle" fill="#f4f4f5" font-size="12" font-weight="700">Notebook (Origem)</text>
-            <text x="108" y="201" text-anchor="middle" fill="#a1a1aa" font-size="10.5" font-family="monospace">IP: 192.168.1.10</text>
-            <text x="108" y="218" text-anchor="middle" fill="#71717a" font-size="10.5" font-family="monospace">MAC: AA:AA:AA:01</text>
+            <g class="visual-hotspot" data-inspect="host" tabindex="0" role="button" aria-label="Inspecionar Notebook Origem">
+              <rect x="16" y="160" width="185" height="74" rx="8" fill="#111114" stroke="#34343d" stroke-width="1.5"/>
+              <text x="108" y="182" text-anchor="middle" fill="#f4f4f5" font-size="12" font-weight="700">Notebook (Origem)</text>
+              <text x="108" y="201" text-anchor="middle" fill="#a1a1aa" font-size="10.5" font-family="monospace">IP: 192.168.1.10</text>
+              <text x="108" y="218" text-anchor="middle" fill="#71717a" font-size="10.5" font-family="monospace">MAC: AA:AA:AA:01</text>
+            </g>
 
             <!-- Link 1 -->
             <line x1="201" y1="197" x2="365" y2="197" stroke="#22c55e" stroke-width="2.5"/>
-            <rect x="216" y="162" width="136" height="28" rx="5" fill="#0d2618" stroke="#22c55e"/>
-            <text x="284" y="180" text-anchor="middle" fill="#4ade80" font-size="10" font-family="monospace">MAC Dst: BB:BB (GW)</text>
-            <rect x="216" y="205" width="136" height="28" rx="5" fill="#22142e" stroke="#a855f7"/>
-            <text x="284" y="223" text-anchor="middle" fill="#d8b4fe" font-size="10" font-family="monospace">IP Dst: 203.0.113.50</text>
+            <g class="visual-hotspot" data-inspect="gw-headers" tabindex="0" role="button" aria-label="Inspecionar MAC Dst e IP Dst na LAN">
+              <rect x="216" y="162" width="136" height="28" rx="5" fill="#0d2618" stroke="#22c55e"/>
+              <text x="284" y="180" text-anchor="middle" fill="#4ade80" font-size="10" font-family="monospace">MAC Dst: BB:BB (GW)</text>
+              <rect x="216" y="205" width="136" height="28" rx="5" fill="#22142e" stroke="#a855f7"/>
+              <text x="284" y="223" text-anchor="middle" fill="#d8b4fe" font-size="10" font-family="monospace">IP Dst: 203.0.113.50</text>
+            </g>
 
             <!-- Router -->
-            <rect x="365" y="160" width="190" height="74" rx="8" fill="#18181c" stroke="#22c55e" stroke-width="1.8"/>
-            <text x="460" y="182" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="700">Roteador (Gateway)</text>
-            <text x="460" y="201" text-anchor="middle" fill="#a1a1aa" font-size="10.5" font-family="monospace">IP LAN: 192.168.1.1</text>
-            <text x="460" y="218" text-anchor="middle" fill="#4ade80" font-size="10.5" font-family="monospace">MAC LAN: BB:BB:BB:01</text>
+            <g class="visual-hotspot" data-inspect="router" tabindex="0" role="button" aria-label="Inspecionar Roteador Gateway">
+              <rect x="365" y="160" width="190" height="74" rx="8" fill="#18181c" stroke="#22c55e" stroke-width="1.8"/>
+              <text x="460" y="182" text-anchor="middle" fill="#22c55e" font-size="12" font-weight="700">Roteador (Gateway)</text>
+              <text x="460" y="201" text-anchor="middle" fill="#a1a1aa" font-size="10.5" font-family="monospace">IP LAN: 192.168.1.1</text>
+              <text x="460" y="218" text-anchor="middle" fill="#4ade80" font-size="10.5" font-family="monospace">MAC LAN: BB:BB:BB:01</text>
+            </g>
 
             <!-- Link 2 -->
             <line x1="555" y1="197" x2="718" y2="197" stroke="#f59e0b" stroke-width="2.5" stroke-dasharray="7 5"/>
-            <rect x="572" y="162" width="130" height="28" rx="5" fill="#272012" stroke="#f59e0b"/>
-            <text x="637" y="180" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="monospace">Novo Quadro WAN</text>
-            <rect x="572" y="205" width="130" height="28" rx="5" fill="#22142e" stroke="#a855f7"/>
-            <text x="637" y="223" text-anchor="middle" fill="#d8b4fe" font-size="10" font-family="monospace">IP Dst: 203.0.113.50</text>
+            <g class="visual-hotspot" data-inspect="wan-frame" tabindex="0" role="button" aria-label="Inspecionar Novo Quadro WAN">
+              <rect x="572" y="162" width="130" height="28" rx="5" fill="#272012" stroke="#f59e0b"/>
+              <text x="637" y="180" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="monospace">Novo Quadro WAN</text>
+              <rect x="572" y="205" width="130" height="28" rx="5" fill="#22142e" stroke="#a855f7"/>
+              <text x="637" y="223" text-anchor="middle" fill="#d8b4fe" font-size="10" font-family="monospace">IP Dst: 203.0.113.50</text>
+            </g>
 
             <!-- Remote Server -->
-            <rect x="718" y="160" width="186" height="74" rx="8" fill="#111114" stroke="#a855f7" stroke-width="1.5"/>
-            <text x="811" y="182" text-anchor="middle" fill="#f4f4f5" font-size="12" font-weight="700">Servidor Remoto</text>
-            <text x="811" y="201" text-anchor="middle" fill="#d8b4fe" font-size="10.5" font-family="monospace">IP: 203.0.113.50</text>
-            <text x="811" y="218" text-anchor="middle" fill="#71717a" font-size="10.5" font-family="monospace">MAC: CC:CC:CC:99</text>
+            <g class="visual-hotspot" data-inspect="server" tabindex="0" role="button" aria-label="Inspecionar Servidor Remoto">
+              <rect x="718" y="160" width="186" height="74" rx="8" fill="#111114" stroke="#a855f7" stroke-width="1.5"/>
+              <text x="811" y="182" text-anchor="middle" fill="#f4f4f5" font-size="12" font-weight="700">Servidor Remoto</text>
+              <text x="811" y="201" text-anchor="middle" fill="#d8b4fe" font-size="10.5" font-family="monospace">IP: 203.0.113.50</text>
+              <text x="811" y="218" text-anchor="middle" fill="#71717a" font-size="10.5" font-family="monospace">MAC: CC:CC:CC:99</text>
+            </g>
 
             <!-- Callout Footer -->
             <rect x="16" y="254" width="888" height="40" rx="6" fill="#0d0d10" stroke="#232329"/>
@@ -98,28 +198,75 @@
       },
       {
         title: 'Exemplo Visual 2 — Meios Físicos (100m vs. Fibra) e Domínios de Colisão/Broadcast',
-        subtitle: 'Compare rapidamente limites físicos de cabos e como Switch L2 e Roteador L3 isolam tráfego',
-        badge: 'TIA/EIA-568 • IEEE 802.3',
+        subtitle: 'Clique nos cabos ou nos equipamentos para entender limites de distância, imunidade EMI e isolamento de tráfego',
+        badge: 'Interativo • TIA/EIA-568 • IEEE 802.3',
+        defaultHotspot: 'utp',
+        hotspots: {
+          utp: {
+            label: 'Cabo UTP',
+            title: 'Cabo UTP — Unshielded Twisted Pair (Par Trançado de Cobre)',
+            layer: 'Camada 1 • Meio Físico Elétrico (Cat5e / Cat6 / Cat6a)',
+            what: 'Transmite pulsos elétricos por 4 pares de cobre trançados. O padrão TIA/EIA-568 limita o enlace a 100 metros (90m cabeamento fixo + 10m patch cords).',
+            tip: 'Por ser elétrico e sem blindagem, sofre atenuação após 100m e interferência eletromagnética (EMI) perto de motores ou cabos de alta tensão.'
+          },
+          mmf: {
+            label: 'Fibra Multimodo',
+            title: 'MMF — Multi-Mode Fiber (Fibra Óptica Multimodo)',
+            layer: 'Camada 1 • Meio Óptico (LED / VCSEL)',
+            what: 'Usa feixes de luz em múltiplos modos dentro de um núcleo mais largo (50 ou 62,5 µm). Ideal para interligar andares e switches dentro do mesmo prédio ou campus.',
+            tip: 'Alcance típico de 300 a 550 metros em 10 Gbps (OM3/OM4) e totalmente imune a ruído elétrico (EMI).'
+          },
+          smf: {
+            label: 'Fibra Monomodo',
+            title: 'SMF — Single-Mode Fiber (Fibra Óptica Monomodo)',
+            layer: 'Camada 1 • Meio Óptico (Laser)',
+            what: 'Usa um único feixe de laser em núcleo estreito (~9 µm), eliminando dispersão modal e permitindo enlaces de dezenas de quilômetros.',
+            tip: 'Escolha obrigatória para conectar prédios distantes, redes metropolitanas (MAN) e links WAN de operadoras.'
+          },
+          switch: {
+            label: 'Switch L2',
+            title: 'Switch de Camada 2 (Domínio de Colisão por Porta)',
+            layer: 'Camada 2 • Enlace (Tabela MAC)',
+            what: 'Cria um domínio de colisão separado para cada porta (comunicação Full-Duplex dedicada). Porém, encaminha quadros de Broadcast para todas as portas da mesma VLAN.',
+            tip: 'Switch L2 elimina colisões, mas NÃO barra Broadcast. Para separar Broadcast no Switch, é preciso criar VLANs.'
+          },
+          'router-l3': {
+            label: 'Roteador L3',
+            title: 'Roteador de Camada 3 (Barreira de Broadcast)',
+            layer: 'Camada 3 • Rede (Separação de Sub-redes)',
+            what: 'Cada interface do roteador encerra um domínio de broadcast diferente. Quadros destinados a FF:FF:FF:FF:FF:FF (como ARP Request) não atravessam o roteador.',
+            tip: 'Resumo de prova: Switch L2 quebra domínio de colisão; Roteador L3 quebra domínio de colisão e domínio de broadcast.'
+          }
+        },
         svg: `
-          <svg viewBox="0 0 920 265" class="visual-svg" role="img" aria-label="Comparação visual de meios físicos e domínios">
+          <svg viewBox="0 0 920 265" class="visual-svg" role="img" aria-label="Comparação visual interativa de meios físicos e domínios">
             <!-- Left box: Media comparison -->
             <rect x="14" y="14" width="435" height="236" rx="10" fill="#0c0c0f" stroke="#232329"/>
             <text x="32" y="38" fill="#22c55e" font-size="11.5" font-family="monospace" font-weight="700">MEIOS FÍSICOS — DISTÂNCIA E IMUNIDADE EMI</text>
 
             <!-- UTP bar -->
-            <text x="32" y="68" fill="#f4f4f5" font-size="12" font-weight="600">Cabo UTP (Cat5e/6/6a — Cobre)</text>
-            <rect x="32" y="76" width="115" height="20" rx="4" fill="#f59e0b"/>
-            <text x="155" y="90" fill="#fbbf24" font-size="11" font-family="monospace">Máx. 100m • Sensível a EMI</text>
+            <g class="visual-hotspot" data-inspect="utp" tabindex="0" role="button" aria-label="Inspecionar Cabo UTP">
+              <rect x="24" y="50" width="414" height="54" rx="6" fill="transparent" stroke="transparent"/>
+              <text x="32" y="68" fill="#f4f4f5" font-size="12" font-weight="600">Cabo UTP (Cat5e/6/6a — Cobre)</text>
+              <rect x="32" y="76" width="115" height="20" rx="4" fill="#f59e0b"/>
+              <text x="155" y="90" fill="#fbbf24" font-size="11" font-family="monospace">Máx. 100m • Sensível a EMI</text>
+            </g>
 
             <!-- MMF bar -->
-            <text x="32" y="126" fill="#f4f4f5" font-size="12" font-weight="600">Fibra Multimodo (MMF — LED/VCSEL)</text>
-            <rect x="32" y="134" width="230" height="20" rx="4" fill="#22c55e"/>
-            <text x="270" y="148" fill="#4ade80" font-size="11" font-family="monospace">~300–550m • Imune a EMI</text>
+            <g class="visual-hotspot" data-inspect="mmf" tabindex="0" role="button" aria-label="Inspecionar Fibra Multimodo">
+              <rect x="24" y="108" width="414" height="54" rx="6" fill="transparent" stroke="transparent"/>
+              <text x="32" y="126" fill="#f4f4f5" font-size="12" font-weight="600">Fibra Multimodo (MMF — LED/VCSEL)</text>
+              <rect x="32" y="134" width="230" height="20" rx="4" fill="#22c55e"/>
+              <text x="270" y="148" fill="#4ade80" font-size="11" font-family="monospace">~300–550m • Imune a EMI</text>
+            </g>
 
             <!-- SMF bar -->
-            <text x="32" y="184" fill="#f4f4f5" font-size="12" font-weight="600">Fibra Monomodo (SMF — Laser)</text>
-            <rect x="32" y="192" width="390" height="20" rx="4" fill="#a855f7"/>
-            <text x="32" y="230" fill="#d8b4fe" font-size="11" font-family="monospace">Dezenas de km (WAN/MAN/Backbone) • 100% Imune a EMI</text>
+            <g class="visual-hotspot" data-inspect="smf" tabindex="0" role="button" aria-label="Inspecionar Fibra Monomodo">
+              <rect x="24" y="166" width="414" height="72" rx="6" fill="transparent" stroke="transparent"/>
+              <text x="32" y="184" fill="#f4f4f5" font-size="12" font-weight="600">Fibra Monomodo (SMF — Laser)</text>
+              <rect x="32" y="192" width="390" height="20" rx="4" fill="#a855f7"/>
+              <text x="32" y="230" fill="#d8b4fe" font-size="11" font-family="monospace">Dezenas de km (WAN/MAN/Backbone) • 100% Imune a EMI</text>
+            </g>
 
             <!-- Right box: Collision vs Broadcast -->
             <rect x="468" y="14" width="438" height="236" rx="10" fill="#0c0c0f" stroke="#232329"/>
@@ -128,8 +275,10 @@
             <!-- Broadcast box 1 -->
             <rect x="484" y="54" width="180" height="145" rx="8" fill="rgba(245,158,11,0.06)" stroke="#f59e0b" stroke-dasharray="6 4"/>
             <text x="574" y="72" text-anchor="middle" fill="#fbbf24" font-size="10" font-family="monospace">DOMÍNIO BROADCAST A</text>
-            <rect x="530" y="84" width="88" height="32" rx="6" fill="#18181c" stroke="#22c55e"/>
-            <text x="574" y="104" text-anchor="middle" fill="#f4f4f5" font-size="11" font-weight="700">Switch L2</text>
+            <g class="visual-hotspot" data-inspect="switch" tabindex="0" role="button" aria-label="Inspecionar Switch L2">
+              <rect x="530" y="84" width="88" height="32" rx="6" fill="#18181c" stroke="#22c55e" stroke-width="1.6"/>
+              <text x="574" y="104" text-anchor="middle" fill="#f4f4f5" font-size="11" font-weight="700">Switch L2</text>
+            </g>
             <line x1="550" y1="116" x2="520" y2="152" stroke="#22c55e" stroke-width="2"/>
             <line x1="598" y1="116" x2="628" y2="152" stroke="#22c55e" stroke-width="2"/>
             <rect x="494" y="152" width="56" height="28" rx="5" fill="#111114" stroke="#34343d"/>
@@ -138,9 +287,11 @@
             <text x="626" y="170" text-anchor="middle" fill="#e4e4e7" font-size="10.5" font-family="monospace">PC-2</text>
 
             <!-- Router wall -->
-            <rect x="678" y="88" width="66" height="72" rx="8" fill="#18181c" stroke="#ef4444" stroke-width="2"/>
-            <text x="711" y="120" text-anchor="middle" fill="#f87171" font-size="11" font-weight="700">Roteador</text>
-            <text x="711" y="137" text-anchor="middle" fill="#a1a1aa" font-size="9.5" font-family="monospace">Camada 3</text>
+            <g class="visual-hotspot" data-inspect="router-l3" tabindex="0" role="button" aria-label="Inspecionar Roteador Camada 3">
+              <rect x="678" y="88" width="66" height="72" rx="8" fill="#18181c" stroke="#ef4444" stroke-width="2"/>
+              <text x="711" y="120" text-anchor="middle" fill="#f87171" font-size="11" font-weight="700">Roteador</text>
+              <text x="711" y="137" text-anchor="middle" fill="#a1a1aa" font-size="9.5" font-family="monospace">Camada 3</text>
+            </g>
             <line x1="618" y1="100" x2="678" y2="124" stroke="#e4e4e7" stroke-width="2"/>
             <line x1="744" y1="124" x2="778" y2="124" stroke="#e4e4e7" stroke-width="2"/>
 
