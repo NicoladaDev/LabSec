@@ -1286,13 +1286,12 @@
 
       if (!exam.started && !exam.submitted) {
         const sampleCount = variants[0] ? variants[0].length : 0;
-        const variantCount = variants.length;
         viewport.innerHTML = `
           <div class="card" style="max-width:760px;margin:0 auto">
             <div class="card-header">
               <div>
                 <div class="card-title">Prova Final — ${this.escapeHtml(mod.code)}: ${this.escapeHtml(mod.shortTitle)}</div>
-                <div class="card-subtitle">${sampleCount} questões objetivas • ${variantCount > 1 ? `${variantCount} versões distintas sorteadas` : 'Ordem embaralhada'}</div>
+                <div class="card-subtitle">${sampleCount} questões objetivas • Avaliação Técnica</div>
               </div>
               <span class="badge badge-adv">15 Minutos • Sem Dicas</span>
             </div>
@@ -1301,10 +1300,9 @@
             </p>
             <ul style="padding-left:20px;font-size:13.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:6px;margin-bottom:20px">
               <li><strong>Tempo de prova:</strong> <code>15 minutos</code> corridos exibidos no topo da tela, com correção automática ao zerar.</li>
-              <li><strong>Bloqueio anti-cola:</strong> durante a prova, o acesso às outras abas fica bloqueado. Se você sair ou recarregar a página, a tentativa zera o tempo e apaga todas as respostas.</li>
-              <li><strong>Randomização completa:</strong> o sistema sorteia entre <code>${variantCount}</code> versão(ões) distinta(s) e embaralha questões e alternativas a cada tentativa.</li>
+              <li><strong>Bloqueio de navegação:</strong> durante a prova, o acesso às outras abas fica bloqueado. Se você sair ou recarregar a página, a tentativa zera o tempo e apaga todas as respostas.</li>
               <li><strong>Critério de aprovação:</strong> nota mínima <code>${passingScore.toFixed(1)} / 10.0</code> (peso de <code>60%</code> na nota final do módulo).</li>
-              <li><strong>Regra de nova tentativa:</strong> caso não atinja a média, uma nova tentativa com outra prova embaralhada é liberada após <code>15 minutos</code> de espera.</li>
+              <li><strong>Regra de nova tentativa:</strong> caso não atinja a média, uma nova tentativa é liberada após <code>15 minutos</code> de espera.</li>
               <li><strong>Recomendação:</strong> conclua os ${mod.labs.length} laboratórios práticos antes de iniciar.</li>
             </ul>
             <div style="display:flex;gap:12px">
@@ -1364,7 +1362,7 @@
           <div class="card" style="margin-bottom:20px;border-color:${passed ? 'var(--accent-emerald)' : 'var(--accent-rose)'}">
             <div class="card-header">
               <div>
-                <div class="card-title">Resultado da Prova Final (${this.escapeHtml(variantLabel)})</div>
+                <div class="card-title">Resultado da Prova Final</div>
                 <div class="card-subtitle">${safeCorrect} de ${questions.length} questões corretas • Nota de corte: ${passingScore.toFixed(1)}</div>
               </div>
               <span class="badge ${passed ? 'badge-basic' : 'badge-adv'}">${passed ? 'APROVADO' : 'REVISAR BASE'}</span>
@@ -1388,7 +1386,7 @@
             </div>
             <div class="exam-retake-bar">
               <button class="btn ${inCooldown ? 'btn-secondary' : 'btn-primary'}" id="btn-retake-exam" ${inCooldown ? 'disabled' : ''}>
-                ${inCooldown ? `Aguarde ${formatCountdown(cooldownLeftMs)} para refazer` : 'Refazer Prova (Nova Versão Embaralhada)'}
+                ${inCooldown ? `Aguarde ${formatCountdown(cooldownLeftMs)} para refazer` : 'Refazer Prova'}
               </button>
               ${inCooldown ? `<span class="exam-cooldown-note" id="exam-cooldown-note">Tempo de revisão obrigatório de 15 minutos após reprovação.</span>` : ''}
             </div>
@@ -1447,7 +1445,7 @@
               retakeBtn.disabled = false;
               retakeBtn.classList.remove('btn-secondary');
               retakeBtn.classList.add('btn-primary');
-              retakeBtn.textContent = 'Refazer Prova (Nova Versão Embaralhada)';
+              retakeBtn.textContent = 'Refazer Prova';
               const note = viewport.querySelector('#exam-cooldown-note');
               if (note) note.textContent = 'Nova tentativa liberada!';
             } else {
@@ -1484,9 +1482,8 @@
         <div class="lab-toolbar exam-sticky-bar" style="margin-bottom:18px">
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             <span class="badge badge-adv">🔒 Modo Prova</span>
-            <span class="badge badge-cyan">${this.escapeHtml(variantLabel)}</span>
             <div style="font-family:var(--font-mono);font-size:13px">
-              Respondidas: <strong id="exam-answered-count" style="color:var(--accent-cyan)">${answeredCount}</strong> / ${questions.length}
+              Respondidas: <strong class="exam-answered-count" id="exam-answered-count" style="color:var(--accent-cyan)">${answeredCount}</strong> / ${questions.length}
             </div>
             <div class="exam-timer-chip" id="exam-timer-chip" aria-live="polite">
               <span>⏱ Tempo restante:</span>
@@ -1494,8 +1491,8 @@
             </div>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button class="btn btn-danger" id="btn-cancel-exam">Sair e Cancelar Prova</button>
-            <button class="btn btn-emerald" id="btn-submit-exam">Finalizar e Corrigir Prova</button>
+            <button class="btn btn-danger" id="btn-cancel-exam" data-exam-action="cancel">Sair e Cancelar Prova</button>
+            <button class="btn btn-emerald" id="btn-submit-exam" data-exam-action="submit">Finalizar e Corrigir Prova</button>
           </div>
         </div>
 
@@ -1520,6 +1517,16 @@
               </div>
             `;
           }).join('')}
+        </div>
+
+        <div class="lab-toolbar" style="margin-top:20px">
+          <div style="font-family:var(--font-mono);font-size:13px">
+            Respondidas: <strong class="exam-answered-count" id="exam-answered-count-bottom" style="color:var(--accent-cyan)">${answeredCount}</strong> / ${questions.length}
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-danger" id="btn-cancel-exam-bottom" data-exam-action="cancel">Sair e Cancelar Prova</button>
+            <button class="btn btn-emerald" id="btn-submit-exam-bottom" data-exam-action="submit">Finalizar e Corrigir Prova</button>
+          </div>
         </div>
       `;
 
@@ -1553,20 +1560,23 @@
           this.saveState();
           btn.parentElement.querySelectorAll('.exam-option').forEach(el => el.classList.remove('selected'));
           btn.classList.add('selected');
-          document.getElementById('exam-answered-count').textContent = Object.keys(exam.answers).length;
+          const count = Object.keys(exam.answers).length;
+          viewport.querySelectorAll('.exam-answered-count').forEach(el => {
+            el.textContent = count;
+          });
         });
       });
 
-      viewport.querySelector('#btn-cancel-exam').addEventListener('click', () => {
-        if (!confirm('Atenção: sair agora cancela a prova, apaga todas as respostas marcadas e zera o tempo de 15 minutos. Na próxima tentativa, uma nova prova embaralhada será sorteada. Deseja realmente sair?')) {
+      const handleCancelExam = () => {
+        if (!confirm('Atenção: sair agora cancela a prova, apaga todas as respostas marcadas e zera o tempo de 15 minutos. Deseja realmente sair?')) {
           return;
         }
         this.abortExamAttempt(mod, exam);
         this.renderExamView(viewport, mod);
         this.toast('Prova cancelada. Tempo zerado e respostas descartadas.');
-      });
+      };
 
-      viewport.querySelector('#btn-submit-exam').addEventListener('click', () => {
+      const handleSubmitExam = () => {
         const missing = questions.length - Object.keys(exam.answers).length;
         if (missing > 0) {
           if (!confirm(`Ainda faltam ${missing} questão(ões) sem resposta. Deseja finalizar mesmo assim?`)) {
@@ -1577,6 +1587,14 @@
         this.renderModuleSelector();
         this.renderExamView(viewport, mod);
         window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      viewport.querySelectorAll('[data-exam-action="cancel"]').forEach(btn => {
+        btn.addEventListener('click', handleCancelExam);
+      });
+
+      viewport.querySelectorAll('[data-exam-action="submit"]').forEach(btn => {
+        btn.addEventListener('click', handleSubmitExam);
       });
     },
 
