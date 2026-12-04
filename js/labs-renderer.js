@@ -7,6 +7,7 @@
       const esc = (v) => window.NetSecPlatform.escapeHtml(v);
       const safeAttempts = Math.max(0, Math.trunc(Number(lState.attempts) || 0));
       const safeHints = Math.max(0, Math.trunc(Number(lState.hintsRevealed) || 0));
+      const safeOfficialGrade = Math.max(0, Math.min(10, Number(lState.bestScore) || 0));
       const diffClass = lab.difficulty === 'Básico' ? 'badge-basic' : lab.difficulty === 'Intermediário' ? 'badge-inter' : 'badge-adv';
 
       viewport.innerHTML = `
@@ -20,7 +21,7 @@
             <div style="display:flex;align-items:center;gap:12px;font-family:var(--font-mono);font-size:12px">
               <span>Tentativas: <strong id="lab-attempts-val">${safeAttempts}</strong></span>
               <span>Dicas: <strong id="lab-hints-val">${safeHints}/${lab.hints.length}</strong></span>
-              <span>Nota possível: <strong id="lab-possible-grade" style="color:var(--accent-emerald)">${window.NetSecPlatform.calculateScoreFromHints(safeHints).toFixed(1)}</strong></span>
+              <span><span id="lab-grade-label">${lState.completed ? 'Nota oficial:' : 'Nota possível:'}</span> <strong id="lab-possible-grade" style="color:var(--accent-emerald)">${(lState.completed ? safeOfficialGrade : window.NetSecPlatform.calculateScoreFromHints(safeHints)).toFixed(1)}</strong></span>
             </div>
           </div>
 
@@ -40,7 +41,9 @@
                 Solicitar Dica (${safeHints}/${lab.hints.length})
               </button>
             </div>
-            <button class="btn btn-secondary" id="btn-lab-redo" style="font-size:12px">Resetar Tentativa e Dicas</button>
+            <button class="btn btn-secondary" id="btn-lab-practice" style="display:${lState.completed ? 'inline-flex' : 'none'}">
+              Refazer para Praticar
+            </button>
           </div>
 
           <div class="feedback-panel" id="lab-feedback-panel"></div>
@@ -78,8 +81,15 @@
         const hintBtn = viewport.querySelector('#btn-lab-hint');
 
         viewport.querySelector('#lab-hints-val').textContent = `${curState.hintsRevealed}/${lab.hints.length}`;
-        viewport.querySelector('#lab-possible-grade').textContent =
-          window.NetSecPlatform.calculateScoreFromHints(curState.hintsRevealed).toFixed(1);
+        const gradeLabelEl = viewport.querySelector('#lab-grade-label');
+        if (gradeLabelEl) {
+          gradeLabelEl.textContent = curState.completed ? 'Nota oficial:' : 'Nota possível:';
+        }
+        viewport.querySelector('#lab-possible-grade').textContent = (
+          curState.completed
+            ? Math.max(0, Math.min(10, Number(curState.bestScore) || 0))
+            : window.NetSecPlatform.calculateScoreFromHints(curState.hintsRevealed)
+        ).toFixed(1);
         hintBtn.textContent = curState.hintsRevealed >= lab.hints.length
           ? 'Todas as Dicas Liberadas (3/3)'
           : `Solicitar Dica (${curState.hintsRevealed}/${lab.hints.length})`;
@@ -101,27 +111,48 @@
 
       renderHints();
 
-      viewport.querySelector('#btn-lab-back').addEventListener('click', () => {
+      const goBackToLabs = () => {
         window.NetSecPlatform.activeLabId = null;
         window.NetSecPlatform.renderView('labs');
-      });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+
+      viewport.querySelector('#btn-lab-back').addEventListener('click', goBackToLabs);
+
+      const practiceBtn = viewport.querySelector('#btn-lab-practice');
+      if (practiceBtn) {
+        practiceBtn.addEventListener('click', () => {
+          if (controller && controller.reset) controller.reset();
+          const fb = viewport.querySelector('#lab-feedback-panel');
+          fb.className = 'feedback-panel';
+          fb.innerHTML = '';
+          window.NetSecPlatform.toast('Bancada limpa para prática. Sua nota oficial continua salva.');
+        });
+      }
+
+      // Restore saved visual solution when reopening a completed lab
+      if (lState.completed) {
+        if (controller && controller.loadState && lState.savedSolution) {
+          controller.loadState(lState.savedSolution, true);
+        }
+        const fb = viewport.querySelector('#lab-feedback-panel');
+        fb.className = 'feedback-panel show success';
+        fb.innerHTML = `
+          <strong>✓ Laboratório concluído — Nota oficial registrada: ${safeOfficialGrade.toFixed(1)} / 10.0</strong>
+          <p style="margin-top:6px">Sua solução validada foi carregada para visualização. Para treinar novamente sem alterar a nota oficial, clique em <strong>Refazer para Praticar</strong>.</p>
+          <div style="margin-top:14px">
+            <button class="btn btn-emerald" id="btn-lab-success-back">✓ Concluído — Voltar aos Laboratórios</button>
+          </div>
+        `;
+        const initBackBtn = fb.querySelector('#btn-lab-success-back');
+        if (initBackBtn) initBackBtn.addEventListener('click', goBackToLabs);
+      }
 
       viewport.querySelector('#btn-lab-clear').addEventListener('click', () => {
         if (controller && controller.reset) controller.reset();
         const fb = viewport.querySelector('#lab-feedback-panel');
         fb.className = 'feedback-panel';
         fb.innerHTML = '';
-      });
-
-      viewport.querySelector('#btn-lab-redo').addEventListener('click', () => {
-        window.NetSecPlatform.resetLabProgress(mod.id, lab.id);
-        if (controller && controller.reset) controller.reset();
-        viewport.querySelector('#lab-attempts-val').textContent = '0';
-        const fb = viewport.querySelector('#lab-feedback-panel');
-        fb.className = 'feedback-panel';
-        fb.innerHTML = '';
-        renderHints();
-        window.NetSecPlatform.toast('Tentativa e dicas resetadas.');
       });
 
       viewport.querySelector('#btn-lab-hint').addEventListener('click', () => {
@@ -134,16 +165,32 @@
         const fb = viewport.querySelector('#lab-feedback-panel');
 
         if (result.passed) {
-          const score = window.NetSecPlatform.recordLabSuccess(mod.id, lab.id);
+          const wasAlreadyCompleted = Boolean(window.NetSecPlatform.getLabState(mod.id, lab.id).completed);
+          const snapshot = controller && controller.getState ? controller.getState() : null;
+          const score = window.NetSecPlatform.recordLabSuccess(mod.id, lab.id, snapshot);
           const curState = window.NetSecPlatform.getLabState(mod.id, lab.id);
           viewport.querySelector('#lab-attempts-val').textContent = curState.attempts;
+          if (practiceBtn) practiceBtn.style.display = 'inline-flex';
+          renderHints();
           fb.className = 'feedback-panel show success';
           fb.innerHTML = `
-            <strong>✓ Laboratório validado com sucesso! Nota registrada: ${score.toFixed(1)} / 10.0</strong>
+            <strong>${wasAlreadyCompleted
+              ? `✓ Solução validada em modo prática! Nota oficial mantida: ${score.toFixed(1)} / 10.0`
+              : `✓ Laboratório concluído com sucesso! Nota oficial registrada: ${score.toFixed(1)} / 10.0`}</strong>
             <p style="margin-top:6px">${result.message}</p>
+            <div style="margin-top:14px">
+              <button class="btn btn-emerald" id="btn-lab-success-back">✓ Concluído — Voltar aos Laboratórios</button>
+            </div>
           `;
+          const successBackBtn = fb.querySelector('#btn-lab-success-back');
+          if (successBackBtn) {
+            successBackBtn.addEventListener('click', goBackToLabs);
+          }
+          if (fb.scrollIntoView) fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           if (controller.onSuccess) controller.onSuccess();
-          window.NetSecPlatform.toast(`Lab ${lab.code} concluído! Nota ${score.toFixed(1)}`);
+          window.NetSecPlatform.toast(wasAlreadyCompleted
+            ? `Lab ${lab.code} validado em modo prática! Nota oficial mantida: ${score.toFixed(1)}`
+            : `Lab ${lab.code} concluído! Nota ${score.toFixed(1)}`);
         } else {
           window.NetSecPlatform.recordLabFailure(mod.id, lab.id);
           const curState = window.NetSecPlatform.getLabState(mod.id, lab.id);
@@ -357,6 +404,20 @@
       });
 
       return {
+        getState() {
+          return {
+            connections: connections.map(c => ({ from: c.from, to: c.to, medium: c.medium }))
+          };
+        },
+        loadState(saved, isCompleted) {
+          if (!saved || !Array.isArray(saved.connections)) return;
+          connections = saved.connections
+            .filter(c => c && nodeMap[c.from] && nodeMap[c.to] && mediaMap[c.medium])
+            .map(c => ({ from: c.from, to: c.to, medium: c.medium }));
+          selectedNodeId = null;
+          root.querySelectorAll('.topo-node').forEach(el => el.classList.remove('selected'));
+          renderConnections(Boolean(isCompleted));
+        },
         reset() {
           connections = [];
           selectedNodeId = null;
@@ -544,6 +605,23 @@
       setTimeout(drawWires, 30);
 
       return {
+        getState() {
+          return { mappings: { ...mappings } };
+        },
+        loadState(saved) {
+          if (!saved || !saved.mappings || typeof saved.mappings !== 'object') return;
+          Object.keys(mappings).forEach(k => delete mappings[k]);
+          const validLeft = new Set(lab.leftItems.map(i => i.id));
+          const validRight = new Set(lab.rightItems.map(i => i.id));
+          Object.entries(saved.mappings).forEach(([lId, rId]) => {
+            if (validLeft.has(lId) && validRight.has(rId)) {
+              mappings[lId] = rId;
+            }
+          });
+          selectedLeft = null;
+          root.querySelectorAll('.patch-port').forEach(b => b.classList.remove('selected'));
+          setTimeout(drawWires, 40);
+        },
         reset() {
           Object.keys(mappings).forEach(k => delete mappings[k]);
           selectedLeft = null;
@@ -695,6 +773,38 @@
       renderScenario();
 
       return {
+        getState() {
+          return {
+            scenarios: stateByScenario.map(st => ({
+              order: st.order.slice(),
+              fields: { ...st.fields }
+            }))
+          };
+        },
+        loadState(saved) {
+          if (!saved || !Array.isArray(saved.scenarios)) return;
+          stateByScenario.forEach((st, i) => {
+            const src = saved.scenarios[i];
+            if (!src) return;
+            const sc = lab.scenarios[i];
+            const validTokens = new Set(sc.orderTokens.map(t => t.id));
+            if (Array.isArray(src.order)) {
+              st.order = sc.expectedOrder.map((_, idx) => {
+                const tok = src.order[idx];
+                return validTokens.has(tok) ? tok : null;
+              });
+            }
+            if (src.fields && typeof src.fields === 'object') {
+              st.fields = {};
+              sc.fields.forEach(f => {
+                if (typeof src.fields[f.id] === 'string') {
+                  st.fields[f.id] = src.fields[f.id];
+                }
+              });
+            }
+          });
+          renderScenario();
+        },
         reset() {
           stateByScenario.forEach((st, i) => {
             st.order = new Array(lab.scenarios[i].expectedOrder.length).fill(null);
@@ -835,6 +945,22 @@
       render();
 
       return {
+        getState() {
+          return {
+            answers: answers.map(a => ({ layer: a.layer, cause: a.cause, action: a.action }))
+          };
+        },
+        loadState(saved) {
+          if (!saved || !Array.isArray(saved.answers)) return;
+          answers.forEach((a, i) => {
+            const src = saved.answers[i];
+            if (!src || typeof src !== 'object') return;
+            a.layer = typeof src.layer === 'string' ? src.layer : '';
+            a.cause = typeof src.cause === 'string' ? src.cause : '';
+            a.action = typeof src.action === 'string' ? src.action : '';
+          });
+          render();
+        },
         reset() {
           answers.forEach(a => { a.layer = ''; a.cause = ''; a.action = ''; });
           render();
@@ -930,6 +1056,17 @@
       render();
 
       return {
+        getState() {
+          return { values: { ...values } };
+        },
+        loadState(saved) {
+          if (!saved || !saved.values || typeof saved.values !== 'object') return;
+          Object.keys(values).forEach(k => delete values[k]);
+          Object.entries(saved.values).forEach(([k, v]) => {
+            if (typeof v === 'string') values[k] = v;
+          });
+          render();
+        },
         reset() {
           Object.keys(values).forEach(k => delete values[k]);
           render();
@@ -1109,6 +1246,22 @@
       render();
 
       return {
+        getState() {
+          return { chain: chain.slice() };
+        },
+        loadState(saved, isCompleted) {
+          if (!saved || !Array.isArray(saved.chain)) return;
+          chain = saved.chain.filter(id => Boolean(ruleMap[id]));
+          if (isCompleted) {
+            lastSimResults = lab.testPackets.map(pkt => {
+              const ev = evaluatePacket(pkt);
+              return { actualAction: ev.action, ok: ev.action === pkt.expectedAction };
+            });
+          } else {
+            lastSimResults = null;
+          }
+          render();
+        },
         reset() {
           chain = [];
           lastSimResults = null;

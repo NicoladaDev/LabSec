@@ -364,13 +364,34 @@
             if (!SAFE_ID_RE.test(labId)) return;
             const rl = rawMod.labs[labId];
             if (!rl || typeof rl !== 'object' || Array.isArray(rl)) return;
+            const sanitizeSavedSolution = (val, depth = 0) => {
+              if (val === null || val === undefined || depth > 4) return null;
+              if (typeof val === 'string') return val.slice(0, 250);
+              if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+              if (typeof val === 'boolean') return val;
+              if (Array.isArray(val)) {
+                return val.slice(0, 60).map(item => sanitizeSavedSolution(item, depth + 1));
+              }
+              if (typeof val === 'object') {
+                const out = {};
+                Object.keys(val).slice(0, 60).forEach(k => {
+                  if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+                  if (typeof k === 'string' && k.length <= 80) {
+                    out[k] = sanitizeSavedSolution(val[k], depth + 1);
+                  }
+                });
+                return out;
+              }
+              return null;
+            };
             cleanLabs[labId] = {
               completed: Boolean(rl.completed),
               score: clampNum(rl.score, 0, 10, 0),
               bestScore: clampNum(rl.bestScore, 0, 10, 0),
               attempts: clampInt(rl.attempts, 0, 10000, 0),
               hintsRevealed: clampInt(rl.hintsRevealed, 0, 10, 0),
-              completedAt: sanitizeIsoDate(rl.completedAt)
+              completedAt: sanitizeIsoDate(rl.completedAt),
+              savedSolution: rl.savedSolution ? sanitizeSavedSolution(rl.savedSolution) : null
             };
           });
         }
@@ -527,7 +548,8 @@
           bestScore: 0,
           attempts: 0,
           hintsRevealed: 0,
-          completedAt: null
+          completedAt: null,
+          savedSolution: null
         };
       }
       return mState.labs[labId];
@@ -543,16 +565,25 @@
       return map[Math.min(safeHints, 3)] ?? 5.5;
     },
 
-    recordLabSuccess(moduleId, labId) {
+    recordLabSuccess(moduleId, labId, savedSolution = null) {
       const lState = this.getLabState(moduleId, labId);
-      const earned = this.calculateScoreFromHints(lState.hintsRevealed);
-      lState.completed = true;
+      const wasCompleted = Boolean(lState.completed);
       lState.attempts += 1;
-      lState.score = earned;
-      lState.bestScore = Math.max(lState.bestScore || 0, earned);
-      lState.completedAt = new Date().toISOString();
+
+      if (!wasCompleted) {
+        const earned = this.calculateScoreFromHints(lState.hintsRevealed);
+        lState.completed = true;
+        lState.score = earned;
+        lState.bestScore = earned;
+        lState.completedAt = new Date().toISOString();
+      }
+
+      if (savedSolution !== null && savedSolution !== undefined) {
+        lState.savedSolution = savedSolution;
+      }
+
       this.saveState();
-      return earned;
+      return lState.bestScore;
     },
 
     recordLabFailure(moduleId, labId) {
