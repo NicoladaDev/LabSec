@@ -61,7 +61,23 @@
     activeLabId: null,
     activeLabFilter: 'all',
     activeExamInterval: null,
+    activeExamLockModId: null,
     state: null,
+
+    isExamLocked() {
+      return Boolean(this.activeExamLockModId);
+    },
+
+    syncExamLockUi() {
+      const locked = this.isExamLocked();
+      const sidebar = document.getElementById('sidebar');
+      if (sidebar && sidebar.classList) {
+        sidebar.classList.toggle('exam-locked', locked);
+      }
+      if (document.body && document.body.classList) {
+        document.body.classList.toggle('exam-locked', locked);
+      }
+    },
 
     clearExamTimers() {
       if (this.activeExamInterval) {
@@ -134,11 +150,33 @@
       exam.startedAt = now;
       exam.expiresAt = now + EXAM_DURATION_MS;
       exam.retryAvailableAt = null;
+      this.activeExamLockModId = mod.id;
+      this.syncExamLockUi();
+      this.saveState();
+    },
+
+    abortExamAttempt(mod, exam) {
+      this.clearExamTimers();
+      this.activeExamLockModId = null;
+      this.syncExamLockUi();
+
+      exam.started = false;
+      exam.submitted = false;
+      exam.timedOut = false;
+      exam.lastVariantIndex = exam.variantIndex;
+      exam.questionOrder = [];
+      exam.optionOrders = {};
+      exam.answers = {};
+      exam.startedAt = null;
+      exam.expiresAt = null;
       this.saveState();
     },
 
     finalizeExam(mod, exam, timedOut) {
       this.clearExamTimers();
+      this.activeExamLockModId = null;
+      this.syncExamLockUi();
+
       const questions = this.getOrderedExamQuestions(mod, exam);
       const passingScore = mod.exam?.passingScore ?? 7.0;
 
@@ -375,25 +413,26 @@
         clean.modules[modId] = {
           labs: cleanLabs,
           exam: {
-            started: Boolean(rawExam.started) && !submitted,
+            // In-progress attempts are never restored after reload/exit (anti-cheat rule)
+            started: false,
             submitted,
-            variantIndex: clampInt(rawExam.variantIndex, 0, 10, 0),
+            variantIndex: submitted ? clampInt(rawExam.variantIndex, 0, 10, 0) : 0,
             lastVariantIndex: rawExam.lastVariantIndex !== null && rawExam.lastVariantIndex !== undefined
               ? clampInt(rawExam.lastVariantIndex, 0, 10, 0)
               : null,
-            questionOrder: cleanQuestionOrder,
-            optionOrders: cleanOptionOrders,
-            answers: cleanAnswers,
-            startedAt: sanitizeEpochMs(rawExam.startedAt),
-            expiresAt: sanitizeEpochMs(rawExam.expiresAt),
+            questionOrder: submitted ? cleanQuestionOrder : [],
+            optionOrders: submitted ? cleanOptionOrders : {},
+            answers: submitted ? cleanAnswers : {},
+            startedAt: null,
+            expiresAt: null,
             retryAvailableAt: sanitizeEpochMs(rawExam.retryAvailableAt),
-            timedOut: Boolean(rawExam.timedOut),
+            timedOut: submitted ? Boolean(rawExam.timedOut) : false,
             score: submitted && rawExam.score !== null && rawExam.score !== undefined
               ? clampNum(rawExam.score, 0, 10, 0)
               : null,
-            correctCount: clampInt(rawExam.correctCount, 0, 500, 0),
-            totalQuestions: clampInt(rawExam.totalQuestions, 0, 500, 0),
-            completedAt: sanitizeIsoDate(rawExam.completedAt)
+            correctCount: submitted ? clampInt(rawExam.correctCount, 0, 500, 0) : 0,
+            totalQuestions: submitted ? clampInt(rawExam.totalQuestions, 0, 500, 0) : 0,
+            completedAt: submitted ? sanitizeIsoDate(rawExam.completedAt) : null
           }
         };
       });
@@ -413,7 +452,40 @@
     saveState() {
       try {
         this.state.activePhaseId = this.activePhaseId;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+        // Strip active (unsubmitted) exam attempts before persisting so leaving/reloading resets them
+        const persistable = {
+          activePhaseId: this.state.activePhaseId,
+          modules: {}
+        };
+        Object.keys(this.state.modules || {}).forEach(modId => {
+          const m = this.state.modules[modId];
+          const ex = m.exam || {};
+          if (ex.started && !ex.submitted) {
+            persistable.modules[modId] = {
+              labs: m.labs || {},
+              exam: {
+                started: false,
+                submitted: false,
+                variantIndex: 0,
+                lastVariantIndex: ex.variantIndex ?? ex.lastVariantIndex ?? null,
+                questionOrder: [],
+                optionOrders: {},
+                answers: {},
+                startedAt: null,
+                expiresAt: null,
+                retryAvailableAt: ex.retryAvailableAt || null,
+                timedOut: false,
+                score: null,
+                correctCount: 0,
+                totalQuestions: 0,
+                completedAt: null
+              }
+            };
+          } else {
+            persistable.modules[modId] = m;
+          }
+        });
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persistable));
       } catch (e) {
         // Ignore storage quota errors in restricted environments
       }
@@ -555,9 +627,20 @@
     },
 
     bindGlobalEvents() {
+      window.addEventListener('beforeunload', (ev) => {
+        if (this.isExamLocked()) {
+          ev.preventDefault();
+          ev.returnValue = '';
+        }
+      });
+
       document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const view = btn.getAttribute('data-view');
+          if (this.isExamLocked() && view !== 'exam') {
+            this.toast('🔒 Modo Prova ativo! Finalize a prova ou clique em "Sair e Cancelar Prova".');
+            return;
+          }
           this.activeLabId = null;
           this.renderView(view);
           document.getElementById('sidebar').classList.remove('open');
@@ -572,6 +655,10 @@
       }
 
       document.getElementById('btn-export-progress').addEventListener('click', () => {
+        if (this.isExamLocked()) {
+          this.toast('🔒 Exportação bloqueada durante a prova.');
+          return;
+        }
         const blob = new Blob([JSON.stringify(this.state, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -583,7 +670,13 @@
       });
 
       const fileInput = document.getElementById('import-file-input');
-      document.getElementById('btn-import-progress').addEventListener('click', () => fileInput.click());
+      document.getElementById('btn-import-progress').addEventListener('click', () => {
+        if (this.isExamLocked()) {
+          this.toast('🔒 Importação bloqueada durante a prova.');
+          return;
+        }
+        fileInput.click();
+      });
       fileInput.addEventListener('change', (ev) => {
         const file = ev.target.files[0];
         if (!file) return;
@@ -622,6 +715,10 @@
       });
 
       document.getElementById('btn-reset-progress').addEventListener('click', () => {
+        if (this.isExamLocked()) {
+          this.toast('🔒 Reset bloqueado durante a prova.');
+          return;
+        }
         const mod = this.getActiveModule();
         if (confirm(`Deseja apagar todo o progresso salvo do ${mod.code}?`)) {
           delete this.state.modules[mod.id];
@@ -664,6 +761,10 @@
         btn.appendChild(subSpan);
 
         btn.addEventListener('click', () => {
+          if (this.isExamLocked()) {
+            this.toast('🔒 Troca de fase bloqueada durante a prova.');
+            return;
+          }
           if (!available) {
             this.toast(`${phase.code} marcada como Em breve. Consulte Planos & Fases.`);
             return;
@@ -724,6 +825,10 @@
         }
 
         btn.addEventListener('click', () => {
+          if (this.isExamLocked()) {
+            this.toast('🔒 Troca de módulo bloqueada durante a prova.');
+            return;
+          }
           if (!unlocked) {
             this.toast(`${mod.code} bloqueado. Tire nota >= ${req.passingScore.toFixed(1)} na Prova Final do ${req.prevMod.code}.`);
             return;
@@ -1195,7 +1300,8 @@
               Esta avaliação valida seu domínio prático e conceitual em <strong>${this.escapeHtml(mod.title)}</strong>, segundo padrões técnicos oficiais de mercado.
             </p>
             <ul style="padding-left:20px;font-size:13.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:6px;margin-bottom:20px">
-              <li><strong>Tempo de prova:</strong> <code>15 minutos</code> corridos com correção automática ao encerrar o cronômetro.</li>
+              <li><strong>Tempo de prova:</strong> <code>15 minutos</code> corridos exibidos no topo da tela, com correção automática ao zerar.</li>
+              <li><strong>Bloqueio anti-cola:</strong> durante a prova, o acesso às outras abas fica bloqueado. Se você sair ou recarregar a página, a tentativa zera o tempo e apaga todas as respostas.</li>
               <li><strong>Randomização completa:</strong> o sistema sorteia entre <code>${variantCount}</code> versão(ões) distinta(s) e embaralha questões e alternativas a cada tentativa.</li>
               <li><strong>Critério de aprovação:</strong> nota mínima <code>${passingScore.toFixed(1)} / 10.0</code> (peso de <code>60%</code> na nota final do módulo).</li>
               <li><strong>Regra de nova tentativa:</strong> caso não atinja a média, uma nova tentativa com outra prova embaralhada é liberada após <code>15 minutos</code> de espera.</li>
@@ -1376,7 +1482,8 @@
 
       viewport.innerHTML = `
         <div class="lab-toolbar exam-sticky-bar" style="margin-bottom:18px">
-          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+            <span class="badge badge-adv">🔒 Modo Prova</span>
             <span class="badge badge-cyan">${this.escapeHtml(variantLabel)}</span>
             <div style="font-family:var(--font-mono);font-size:13px">
               Respondidas: <strong id="exam-answered-count" style="color:var(--accent-cyan)">${answeredCount}</strong> / ${questions.length}
@@ -1386,8 +1493,8 @@
               <strong id="exam-timer-val">${formatCountdown(initialLeftMs)}</strong>
             </div>
           </div>
-          <div style="display:flex;gap:10px">
-            <button class="btn btn-secondary" id="btn-cancel-exam">Voltar ao Painel</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn btn-danger" id="btn-cancel-exam">Sair e Cancelar Prova</button>
             <button class="btn btn-emerald" id="btn-submit-exam">Finalizar e Corrigir Prova</button>
           </div>
         </div>
@@ -1451,7 +1558,12 @@
       });
 
       viewport.querySelector('#btn-cancel-exam').addEventListener('click', () => {
-        this.renderView('dashboard');
+        if (!confirm('Atenção: sair agora cancela a prova, apaga todas as respostas marcadas e zera o tempo de 15 minutos. Na próxima tentativa, uma nova prova embaralhada será sorteada. Deseja realmente sair?')) {
+          return;
+        }
+        this.abortExamAttempt(mod, exam);
+        this.renderExamView(viewport, mod);
+        this.toast('Prova cancelada. Tempo zerado e respostas descartadas.');
       });
 
       viewport.querySelector('#btn-submit-exam').addEventListener('click', () => {

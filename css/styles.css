@@ -1357,6 +1357,21 @@ body {
   background: rgba(34, 197, 94, 0.09);
 }
 
+/* Exam Lockdown Visual State */
+.sidebar.exam-locked .phase-nav-grid,
+.sidebar.exam-locked .module-nav-list,
+.sidebar.exam-locked .storage-actions,
+.sidebar.exam-locked #main-nav .nav-btn:not([data-view="exam"]) {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.sidebar.exam-locked .phase-item-btn,
+.sidebar.exam-locked .module-item-btn,
+.sidebar.exam-locked .btn-ghost-sm {
+  cursor: not-allowed;
+}
+
 /* Exam Styles */
 .exam-sticky-bar {
   position: sticky;
