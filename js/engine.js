@@ -755,13 +755,17 @@
     },
 
     renderBriefing(viewport, mod) {
+      const gloss = (v) => (window.LabSecGlossary && typeof window.LabSecGlossary.annotate === 'function')
+        ? window.LabSecGlossary.annotate(v)
+        : this.escapeHtml(v);
+
       const visuals = this.getVisuals(mod);
       const visualsHtml = visuals.map(v => `
         <div class="card" style="margin-bottom:18px">
           <div class="card-header">
             <div>
-              <div class="card-title">${this.escapeHtml(v.title)}</div>
-              <div class="card-subtitle">${this.escapeHtml(v.subtitle)}</div>
+              <div class="card-title">${gloss(v.title)}</div>
+              <div class="card-subtitle">${gloss(v.subtitle)}</div>
             </div>
             <span class="badge badge-cyan">${this.escapeHtml(v.badge)}</span>
           </div>
@@ -775,15 +779,15 @@
         <div class="card" style="margin-bottom:16px">
           <div class="card-header">
             <div>
-              <div class="card-title">${this.escapeHtml(sec.title)}</div>
-              <div class="card-subtitle">${this.escapeHtml(sec.source)}</div>
+              <div class="card-title">${gloss(sec.title)}</div>
+              <div class="card-subtitle">${gloss(sec.source)}</div>
             </div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">
             ${sec.cards.map(c => `
               <div style="background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;padding:14px">
-                <div style="font-size:13.5px;font-weight:700;color:var(--accent-cyan);margin-bottom:6px">${this.escapeHtml(c.heading)}</div>
-                <p style="font-size:13px;color:var(--text-secondary)">${this.escapeHtml(c.body)}</p>
+                <div style="font-size:13.5px;font-weight:700;color:var(--accent-cyan);margin-bottom:6px">${gloss(c.heading)}</div>
+                <p style="font-size:13px;color:var(--text-secondary)">${gloss(c.body)}</p>
               </div>
             `).join('')}
           </div>
@@ -795,8 +799,8 @@
         <div class="card" style="margin-bottom:18px">
           <div class="card-header">
             <div>
-              <div class="card-title">Inspetor Interativo: Modelo OSI (7) vs. TCP/IP (4)</div>
-              <div class="card-subtitle">Clique em qualquer camada para inspecionar função, PDU, protocolos e dispositivos reais</div>
+              <div class="card-title">${gloss('Inspetor Interativo: Modelo OSI (7) vs. TCP/IP (4)')}</div>
+              <div class="card-subtitle">${gloss('Clique em qualquer camada para inspecionar função, PDU, protocolos e dispositivos reais')}</div>
             </div>
             <span class="badge badge-cyan">ISO/IEC 7498-1 &amp; RFC 1122</span>
           </div>
@@ -810,8 +814,8 @@
         <div class="card" style="margin-bottom:18px">
           <div class="card-header">
             <div>
-              <div class="card-title">${this.escapeHtml(mod.interactiveInspector.title)}</div>
-              <div class="card-subtitle">${this.escapeHtml(mod.interactiveInspector.subtitle)}</div>
+              <div class="card-title">${gloss(mod.interactiveInspector.title)}</div>
+              <div class="card-subtitle">${gloss(mod.interactiveInspector.subtitle)}</div>
             </div>
             <span class="badge badge-cyan">${this.escapeHtml(mod.interactiveInspector.badge)}</span>
           </div>
@@ -822,7 +826,15 @@
         </div>`
           : '';
 
+      const glossaryTipHtml = `
+        <div class="glossary-banner">
+          <span class="glossary-banner-dot" aria-hidden="true"></span>
+          <span>Glossário Interativo ativo: passe o mouse (ou toque) nos termos com <span class="glossary-sample">sublinhado pontilhado</span> para ver a explicação rápida.</span>
+        </div>
+      `;
+
       viewport.innerHTML = `
+        ${glossaryTipHtml}
         ${topInteractiveHtml}
         ${visualsHtml}
         ${sectionsHtml}
@@ -842,24 +854,24 @@
               <span class="badge badge-cyan">Camada ${this.escapeHtml(layer.num)} OSI</span>
               <span class="badge badge-muted">TCP/IP: ${this.escapeHtml(layer.tcpip)}</span>
             </div>
-            <h3 style="font-size:18px;margin-bottom:8px">${this.escapeHtml(layer.name)}</h3>
-            <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:12px">${this.escapeHtml(layer.summary)}</p>
+            <h3 style="font-size:18px;margin-bottom:8px">${gloss(layer.name)}</h3>
+            <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:12px">${gloss(layer.summary)}</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12.5px">
               <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
-                <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">PDU DA CAMADA</div>
-                <div style="font-weight:700;color:var(--accent-emerald);margin-top:3px">${this.escapeHtml(layer.pdu)}</div>
+                <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">${gloss('PDU DA CAMADA')}</div>
+                <div style="font-weight:700;color:var(--accent-emerald);margin-top:3px">${gloss(layer.pdu)}</div>
               </div>
               <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
                 <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">ENDEREÇAMENTO</div>
-                <div style="font-weight:700;color:var(--accent-amber);margin-top:3px">${this.escapeHtml(layer.addressing)}</div>
+                <div style="font-weight:700;color:var(--accent-amber);margin-top:3px">${gloss(layer.addressing)}</div>
               </div>
               <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
                 <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">PROTOCOLOS / PADRÕES</div>
-                <div style="color:var(--text-primary);margin-top:3px">${this.escapeHtml(layer.protocols)}</div>
+                <div style="color:var(--text-primary);margin-top:3px">${gloss(layer.protocols)}</div>
               </div>
               <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
                 <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">DISPOSITIVOS / HARDWARE</div>
-                <div style="color:var(--text-primary);margin-top:3px">${this.escapeHtml(layer.devices)}</div>
+                <div style="color:var(--text-primary);margin-top:3px">${gloss(layer.devices)}</div>
               </div>
             </div>
           `;
@@ -889,13 +901,13 @@
               <span class="badge badge-cyan">${this.escapeHtml(it.code)}</span>
               <span class="badge badge-muted">${this.escapeHtml(it.tag)}</span>
             </div>
-            <h3 style="font-size:17px;margin-bottom:8px">${this.escapeHtml(it.title)}</h3>
-            <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:12px">${this.escapeHtml(it.summary)}</p>
+            <h3 style="font-size:17px;margin-bottom:8px">${gloss(it.title)}</h3>
+            <p style="font-size:13.5px;color:var(--text-secondary);margin-bottom:12px">${gloss(it.summary)}</p>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12.5px">
               ${it.specs.map(s => `
                 <div style="background:var(--bg-canvas);padding:10px;border-radius:6px;border:1px solid var(--border-subtle)">
-                  <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">${this.escapeHtml(s.k)}</div>
-                  <div style="font-weight:600;color:var(--text-primary);margin-top:3px">${this.escapeHtml(s.v)}</div>
+                  <div style="color:var(--text-muted);font-family:var(--font-mono);font-size:10.5px">${gloss(s.k)}</div>
+                  <div style="font-weight:600;color:var(--text-primary);margin-top:3px">${gloss(s.v)}</div>
                 </div>
               `).join('')}
             </div>
