@@ -639,6 +639,176 @@
           reference: 'Cisco IOS Port Security',
           explanation: 'Protect descarta sem notificar; Restrict descarta + incrementa contador + gera syslog/SNMP; Shutdown (padrão) coloca a interface em err-disabled exigindo intervenção/errdisable recovery.'
         }
+      ],
+      questionsAlt: [
+        {
+          id: 'm5b1',
+          topic: 'Segurança Wireless',
+          question: 'Por que redes corporativas devem preferir WPA2/WPA3-Enterprise (802.1X + RADIUS) em vez de WPA2/WPA3-Personal (senha compartilhada)?',
+          options: [
+            'Porque o modo Enterprise dispensa qualquer servidor de autenticação.',
+            'Porque cada colaborador recebe credencial ou certificado individual, permitindo revogação imediata sem trocar a senha de toda a empresa.',
+            'Porque o modo Personal não suporta criptografia AES.',
+            'Porque o modo Enterprise funciona apenas em 2.4 GHz.'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.1X / Wi-Fi Alliance Enterprise',
+          explanation: 'Com 802.1X/RADIUS, o acesso é individualizado e auditável; se um funcionário sair ou perder um notebook, basta revogar sua conta/certificado.'
+        },
+        {
+          id: 'm5b2',
+          topic: 'Segurança Wireless',
+          question: 'Como ocorre um ataque "Evil Twin" em redes Wi-Fi e qual medida ajuda a mitigá-lo em ambientes corporativos?',
+          options: [
+            'Um atacante corta o cabo de fibra do roteador; mitigado com WEP.',
+            'Um atacante cria um AP falso com o mesmo SSID legítimo para interceptar tráfego/credenciais; mitigado com 802.1X validando o certificado do servidor RADIUS.',
+            'Dois switches trocam BPDUs; mitigado com DHCP Relay.',
+            'Um roteador anuncia rota /32; mitigado com RIPv2.'
+          ],
+          correctIndex: 1,
+          reference: 'CompTIA Security+ / IEEE 802.11',
+          explanation: 'O Evil Twin imita o SSID corporativo; validar o certificado do servidor RADIUS (ex.: EAP-TLS ou PEAP com CA confiável) impede o cliente de entregar credenciais ao AP falso.'
+        },
+        {
+          id: 'm5b3',
+          topic: 'Segurança Wireless',
+          question: 'Por que o protocolo WEP (Wired Equivalent Privacy) é considerado completamente inseguro e proibido em qualquer rede atual?',
+          options: [
+            'Porque usa chave AES de 256 bits lenta demais.',
+            'Porque utiliza RC4 com Vetor de Inicialização (IV) curto de 24 bits, causando reuso frequente de keystream e quebra da chave em minutos.',
+            'Porque exige certificados X.509 em todos os celulares.',
+            'Porque opera exclusivamente na faixa de 6 GHz.'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.11i / CompTIA Security+',
+          explanation: 'O IV de 24 bits do WEP repete-se rapidamente em redes ativas, permitindo que ferramentas automatizadas recuperem a chave WEP em poucos minutos.'
+        },
+        {
+          id: 'm5b4',
+          topic: 'Segurança Wireless',
+          question: 'Qual é a taxa PHY máxima teórica do padrão Wi-Fi 6 (IEEE 802.11ax) e qual suíte criptográfica é aplicada ao WPA3-Enterprise 192-bit?',
+          options: [
+            '54 Mbps; RC4-40.',
+            '9.6 Gbps; AES-GCMP-256.',
+            '100 Gbps; DES-56.',
+            '11 Mbps; TKIP.'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.11ax / Wi-Fi Alliance WPA3',
+          explanation: 'O IEEE 802.11ax atinge até 9.6 Gbps teóricos (PHY), e o modo WPA3-Enterprise 192-bit utiliza AES-GCMP-256 (enquanto WPA3-Personal usa AES-CCMP-128).'
+        },
+        {
+          id: 'm5b5',
+          topic: 'AAA — RADIUS & TACACS+',
+          question: 'Na tríade AAA, qual pilar é responsável por registrar o histórico de sessões, comandos executados e volume de tráfego para auditoria e forense?',
+          options: [
+            'Authentication (Autenticação)',
+            'Authorization (Autorização)',
+            'Accounting (Auditoria / Contabilização)',
+            'ARP Inspection'
+          ],
+          correctIndex: 2,
+          reference: 'RFC 2866 / RFC 8907',
+          explanation: 'Accounting (3º A) gera a trilha de auditoria (início, fim, duração e comandos executados), essencial para conformidade e investigação de incidentes.'
+        },
+        {
+          id: 'm5b6',
+          topic: 'AAA — RADIUS & TACACS+',
+          question: 'Em um servidor TACACS+ corporativo, qual endereço IP deve ser cadastrado como "Client IP" (NAS)?',
+          options: [
+            'O endereço IP do próprio servidor TACACS+.',
+            'O endereço IP do equipamento de rede (Switch, Roteador ou Firewall) que enviará as consultas AAA ao servidor.',
+            'O endereço de broadcast 255.255.255.255.',
+            'O endereço MAC do computador do administrador.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 8907 / Cisco IOS AAA',
+          explanation: 'Na arquitetura AAA, o "Client" (NAS — Network Access Server) é o switch/roteador/AP que consulta o servidor TACACS+/RADIUS.'
+        },
+        {
+          id: 'm5b7',
+          topic: 'AAA — RADIUS & TACACS+',
+          question: 'Qual parte de um pacote RADIUS tradicional (RFC 2865) é criptografada em trânsito, e qual é a alternativa moderna para proteger todo o tráfego RADIUS?',
+          options: [
+            'Apenas o atributo de senha (User-Password) é criptografado; a proteção completa moderna utiliza RadSec (RADIUS sobre TLS).',
+            'O RADIUS criptografa 100% do cabeçalho IP e UDP nativamente.',
+            'O RADIUS envia a senha em texto claro sem nenhum segredo compartilhado.',
+            'O RADIUS utiliza apenas SSL 2.0.'
+          ],
+          correctIndex: 0,
+          reference: 'RFC 2865 / RFC 6614 (RadSec)',
+          explanation: 'O RADIUS clássico (UDP 1812) criptografa somente a senha; o padrão RadSec (RFC 6614, TCP 2083) encapsula todo o protocolo em TLS.'
+        },
+        {
+          id: 'm5b8',
+          topic: 'Segurança na Camada 2',
+          question: 'Qual ataque de Camada 2 tenta esgotar todas as faixas de IPs disponíveis de um servidor DHCP enviando milhares de requisições DHCP Discover com MACs falsificados?',
+          options: [
+            'DHCP Starvation (mitigado com DHCP Snooping limit rate e Port Security).',
+            'BGP Hijacking.',
+            'SQL Injection.',
+            'DNS Zone Transfer.'
+          ],
+          correctIndex: 0,
+          reference: 'Cisco CCNA Security / Camada 2',
+          explanation: 'No DHCP Starvation o atacante consome todo o pool DHCP; limitar a taxa de pacotes DHCP por porta (limit rate) e limitar MACs com Port Security neutraliza o ataque.'
+        },
+        {
+          id: 'm5b9',
+          topic: 'Segurança na Camada 2',
+          question: 'Qual é o pré-requisito de configuração de interface no Cisco IOS antes de habilitar "switchport port-security" em uma porta de usuário?',
+          options: [
+            'Configurar a porta como "switchport mode dynamic auto".',
+            'Fixar explicitamente a porta como "switchport mode access".',
+            'Desligar o Spanning Tree globalmente.',
+            'Configurar um endereço IPv6 na porta L2.'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco IOS Port Security',
+          explanation: 'Port Security não pode ser habilitado em portas em modo dinâmico (DTP); a interface precisa estar estaticamente configurada como Access.'
+        },
+        {
+          id: 'm5b10',
+          topic: 'Segurança na Camada 2',
+          question: 'Quais medidas combinadas mitigam ataques de VLAN Hopping (Switch Spoofing e Double Tagging) em switches corporativos?',
+          options: [
+            'Deixar todas as portas em Dynamic Desirable e manter a Native VLAN na VLAN 1.',
+            'Fixar portas de usuários como Access, desativar DTP (switchport nonegotiate), alterar a Native VLAN para uma VLAN dedicada não usada e desligar portas ociosas em VLAN blackhole.',
+            'Habilitar Telnet e desativar Port Security.',
+            'Remover todas as tags 802.1Q dos enlaces entre switches.'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco CCNA Security Best Practices',
+          explanation: 'Desativar DTP impede negociação maliciosa de Trunk (Switch Spoofing), e mudar a Native VLAN da VLAN 1 impede ataques de Double Tagging.'
+        },
+        {
+          id: 'm5b11',
+          topic: 'Segurança na Camada 2',
+          question: 'Qual tabela dinâmica construída pelo DHCP Snooping serve de base confiável (IP ↔ MAC ↔ Porta ↔ VLAN) para o funcionamento do Dynamic ARP Inspection (DAI)?',
+          options: [
+            'Tabela de rotas BGP.',
+            'DHCP Snooping Binding Table.',
+            'Cache DNS local.',
+            'Tabela de estados NAT.'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco IOS DHCP Snooping & DAI',
+          explanation: 'O DHCP Snooping registra cada concessão legítima na Binding Table; o DAI consulta essa tabela na mesma VLAN para validar pacotes ARP e descartar falsificações.'
+        },
+        {
+          id: 'm5b12',
+          topic: 'AAA — IEEE 802.1X',
+          question: 'Na autenticação IEEE 802.1X em uma porta de switch cabeada, qual protocolo encapsula as mensagens EAP entre o computador cliente (Supplicant) e o Switch (Authenticator)?',
+          options: [
+            'EAPOL (EAP over LAN)',
+            'ICMPv6',
+            'SMTP',
+            'RIPv2'
+          ],
+          correctIndex: 0,
+          reference: 'IEEE 802.1X',
+          explanation: 'O Supplicant e o Authenticator comunicam-se na Camada 2 usando EAPOL (EAP over LAN); o Authenticator então encaminha as credenciais ao servidor RADIUS.'
+        }
       ]
     }
   };

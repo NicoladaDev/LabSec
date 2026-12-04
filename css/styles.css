@@ -1358,6 +1358,61 @@ body {
 }
 
 /* Exam Styles */
+.exam-sticky-bar {
+  position: sticky;
+  top: 76px;
+  z-index: 15;
+  backdrop-filter: blur(8px);
+}
+
+.exam-timer-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+
+.exam-timer-chip.timer-warn {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+}
+
+.exam-timer-chip.timer-danger {
+  border-color: rgba(239, 68, 68, 0.65);
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+}
+
+.exam-timeout-banner {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #fde68a;
+  font-size: 13px;
+}
+
+.exam-retake-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.exam-cooldown-note {
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text-muted);
+}
+
 .exam-question-card {
   background: var(--bg-card);
   border: 1px solid var(--border-strong);

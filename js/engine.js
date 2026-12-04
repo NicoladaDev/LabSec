@@ -4,6 +4,34 @@
   const STORAGE_KEY = 'netsec_lab_platform_v1';
   const MAX_IMPORT_BYTES = 256 * 1024; // 256 KB limit against DoS imports
   const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
+  const EXAM_DURATION_MS = 15 * 60 * 1000; // 15 minutes per attempt
+  const EXAM_COOLDOWN_MS = 15 * 60 * 1000; // 15 minutes wait after failing
+
+  function shuffleArray(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function formatCountdown(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function sanitizeEpochMs(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n <= 0) return null;
+    // Allow reasonable epoch timestamps (2020..2100)
+    if (n < 1577836800000 || n > 4102444800000) return null;
+    return Math.trunc(n);
+  }
 
   function clampNum(val, min, max, fallback) {
     const n = Number(val);
@@ -32,7 +60,105 @@
     activeView: 'dashboard',
     activeLabId: null,
     activeLabFilter: 'all',
+    activeExamInterval: null,
     state: null,
+
+    clearExamTimers() {
+      if (this.activeExamInterval) {
+        clearInterval(this.activeExamInterval);
+        this.activeExamInterval = null;
+      }
+    },
+
+    getExamVariants(mod) {
+      const variants = [];
+      if (mod && mod.exam && Array.isArray(mod.exam.questions) && mod.exam.questions.length > 0) {
+        variants.push(mod.exam.questions);
+      }
+      if (mod && mod.exam && Array.isArray(mod.exam.questionsAlt) && mod.exam.questionsAlt.length > 0) {
+        variants.push(mod.exam.questionsAlt);
+      }
+      return variants;
+    },
+
+    getOrderedExamQuestions(mod, exam) {
+      const variants = this.getExamVariants(mod);
+      if (variants.length === 0) return [];
+      const vIdx = clampInt(exam.variantIndex, 0, variants.length - 1, 0);
+      const pool = variants[vIdx];
+
+      if (!Array.isArray(exam.questionOrder) || exam.questionOrder.length !== pool.length) {
+        return pool;
+      }
+      const map = {};
+      pool.forEach(q => { map[q.id] = q; });
+      const ordered = exam.questionOrder.map(id => map[id]).filter(Boolean);
+      return ordered.length === pool.length ? ordered : pool;
+    },
+
+    getQuestionOptionOrder(exam, q) {
+      const optLen = q.options.length;
+      const saved = exam.optionOrders && exam.optionOrders[q.id];
+      if (Array.isArray(saved) && saved.length === optLen) {
+        return saved;
+      }
+      return q.options.map((_, i) => i);
+    },
+
+    startNewExamAttempt(mod, exam) {
+      const variants = this.getExamVariants(mod);
+      let nextVariant = 0;
+      if (variants.length > 1) {
+        if (exam.lastVariantIndex !== null && exam.lastVariantIndex !== undefined) {
+          nextVariant = (clampInt(exam.lastVariantIndex, 0, variants.length - 1, 0) + 1) % variants.length;
+        } else {
+          nextVariant = Math.floor(Math.random() * variants.length);
+        }
+      }
+
+      const pool = variants[nextVariant] || [];
+      const shuffledIds = shuffleArray(pool.map(q => q.id));
+      const optionOrders = {};
+      pool.forEach(q => {
+        optionOrders[q.id] = shuffleArray(q.options.map((_, i) => i));
+      });
+
+      const now = Date.now();
+      exam.started = true;
+      exam.submitted = false;
+      exam.timedOut = false;
+      exam.variantIndex = nextVariant;
+      exam.questionOrder = shuffledIds;
+      exam.optionOrders = optionOrders;
+      exam.answers = {};
+      exam.startedAt = now;
+      exam.expiresAt = now + EXAM_DURATION_MS;
+      exam.retryAvailableAt = null;
+      this.saveState();
+    },
+
+    finalizeExam(mod, exam, timedOut) {
+      this.clearExamTimers();
+      const questions = this.getOrderedExamQuestions(mod, exam);
+      const passingScore = mod.exam?.passingScore ?? 7.0;
+
+      let ok = 0;
+      questions.forEach(q => {
+        if (exam.answers[q.id] === q.correctIndex) ok += 1;
+      });
+
+      const now = Date.now();
+      exam.correctCount = ok;
+      exam.totalQuestions = questions.length;
+      exam.score = questions.length > 0 ? Number(((ok / questions.length) * 10).toFixed(1)) : 0;
+      exam.submitted = true;
+      exam.started = false;
+      exam.timedOut = Boolean(timedOut);
+      exam.lastVariantIndex = exam.variantIndex;
+      exam.completedAt = new Date(now).toISOString();
+      exam.retryAvailableAt = exam.score < passingScore ? (now + EXAM_COOLDOWN_MS) : null;
+      this.saveState();
+    },
 
     escapeHtml(str) {
       return String(str ?? '')
@@ -225,13 +351,43 @@
           });
         }
 
+        const cleanQuestionOrder = [];
+        if (Array.isArray(rawExam.questionOrder)) {
+          rawExam.questionOrder.slice(0, 100).forEach(qId => {
+            if (typeof qId === 'string' && SAFE_ID_RE.test(qId)) {
+              cleanQuestionOrder.push(qId);
+            }
+          });
+        }
+
+        const cleanOptionOrders = {};
+        if (rawExam.optionOrders && typeof rawExam.optionOrders === 'object' && !Array.isArray(rawExam.optionOrders)) {
+          Object.keys(rawExam.optionOrders).slice(0, 100).forEach(qId => {
+            if (!SAFE_ID_RE.test(qId)) return;
+            const arr = rawExam.optionOrders[qId];
+            if (Array.isArray(arr) && arr.length <= 10) {
+              cleanOptionOrders[qId] = arr.map(v => clampInt(v, 0, 10, 0));
+            }
+          });
+        }
+
         const submitted = Boolean(rawExam.submitted);
         clean.modules[modId] = {
           labs: cleanLabs,
           exam: {
             started: Boolean(rawExam.started) && !submitted,
             submitted,
+            variantIndex: clampInt(rawExam.variantIndex, 0, 10, 0),
+            lastVariantIndex: rawExam.lastVariantIndex !== null && rawExam.lastVariantIndex !== undefined
+              ? clampInt(rawExam.lastVariantIndex, 0, 10, 0)
+              : null,
+            questionOrder: cleanQuestionOrder,
+            optionOrders: cleanOptionOrders,
             answers: cleanAnswers,
+            startedAt: sanitizeEpochMs(rawExam.startedAt),
+            expiresAt: sanitizeEpochMs(rawExam.expiresAt),
+            retryAvailableAt: sanitizeEpochMs(rawExam.retryAvailableAt),
+            timedOut: Boolean(rawExam.timedOut),
             score: submitted && rawExam.score !== null && rawExam.score !== undefined
               ? clampNum(rawExam.score, 0, 10, 0)
               : null,
@@ -271,7 +427,15 @@
           exam: {
             started: false,
             submitted: false,
+            variantIndex: 0,
+            lastVariantIndex: null,
+            questionOrder: [],
+            optionOrders: {},
             answers: {},
+            startedAt: null,
+            expiresAt: null,
+            retryAvailableAt: null,
+            timedOut: false,
             score: null,
             correctCount: 0,
             totalQuestions: 0,
@@ -593,6 +757,7 @@
     },
 
     renderView(view) {
+      this.clearExamTimers();
       this.activeView = view;
       document.querySelectorAll('#main-nav .nav-btn').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-view') === view);
@@ -1002,52 +1167,66 @@
     },
 
     renderExamView(viewport, mod) {
+      this.clearExamTimers();
       const mState = this.getModuleState(mod.id);
       const exam = mState.exam;
-      const questions = mod.exam.questions;
+      const variants = this.getExamVariants(mod);
+      const passingScore = mod.exam?.passingScore ?? 7.0;
+
+      // Auto-finalize immediately if an active attempt already expired while user was away
+      if (exam.started && !exam.submitted && exam.expiresAt && Date.now() >= exam.expiresAt) {
+        this.finalizeExam(mod, exam, true);
+        this.renderModuleSelector();
+      }
 
       if (!exam.started && !exam.submitted) {
+        const sampleCount = variants[0] ? variants[0].length : 0;
+        const variantCount = variants.length;
         viewport.innerHTML = `
           <div class="card" style="max-width:760px;margin:0 auto">
             <div class="card-header">
               <div>
                 <div class="card-title">Prova Final — ${this.escapeHtml(mod.code)}: ${this.escapeHtml(mod.shortTitle)}</div>
-                <div class="card-subtitle">${questions.length} questões objetivas de nível técnico (RFC / IEEE / NIST / CCNA)</div>
+                <div class="card-subtitle">${sampleCount} questões objetivas • ${variantCount > 1 ? `${variantCount} versões distintas sorteadas` : 'Ordem embaralhada'}</div>
               </div>
-              <span class="badge badge-adv">Sem Dicas</span>
+              <span class="badge badge-adv">15 Minutos • Sem Dicas</span>
             </div>
             <p style="font-size:14px;color:var(--text-secondary);margin-bottom:16px">
               Esta avaliação valida seu domínio prático e conceitual em <strong>${this.escapeHtml(mod.title)}</strong>, segundo padrões técnicos oficiais de mercado.
             </p>
             <ul style="padding-left:20px;font-size:13.5px;color:var(--text-secondary);display:flex;flex-direction:column;gap:6px;margin-bottom:20px">
-              <li><strong>Critério de aprovação:</strong> nota mínima <code>7.0 / 10.0</code>.</li>
-              <li><strong>Peso no módulo:</strong> a prova compõe <code>60%</code> da nota final do módulo.</li>
-              <li><strong>Revisão técnica:</strong> após enviar a prova, o sistema exibe o gabarito comentado com justificativa normativa.</li>
-              <li><strong>Recomendação:</strong> conclua os ${mod.labs.length} laboratórios práticos antes de iniciar a prova.</li>
+              <li><strong>Tempo de prova:</strong> <code>15 minutos</code> corridos com correção automática ao encerrar o cronômetro.</li>
+              <li><strong>Randomização completa:</strong> o sistema sorteia entre <code>${variantCount}</code> versão(ões) distinta(s) e embaralha questões e alternativas a cada tentativa.</li>
+              <li><strong>Critério de aprovação:</strong> nota mínima <code>${passingScore.toFixed(1)} / 10.0</code> (peso de <code>60%</code> na nota final do módulo).</li>
+              <li><strong>Regra de nova tentativa:</strong> caso não atinja a média, uma nova tentativa com outra prova embaralhada é liberada após <code>15 minutos</code> de espera.</li>
+              <li><strong>Recomendação:</strong> conclua os ${mod.labs.length} laboratórios práticos antes de iniciar.</li>
             </ul>
             <div style="display:flex;gap:12px">
-              <button class="btn btn-emerald" id="btn-start-exam">Iniciar Prova Final</button>
+              <button class="btn btn-emerald" id="btn-start-exam">Iniciar Prova (15:00)</button>
               <button class="btn btn-secondary" id="btn-back-labs">Voltar aos Laboratórios</button>
             </div>
           </div>
         `;
         viewport.querySelector('#btn-start-exam').addEventListener('click', () => {
-          exam.started = true;
-          exam.answers = {};
-          this.saveState();
+          this.startNewExamAttempt(mod, exam);
           this.renderExamView(viewport, mod);
         });
         viewport.querySelector('#btn-back-labs').addEventListener('click', () => this.renderView('labs'));
         return;
       }
 
+      const questions = this.getOrderedExamQuestions(mod, exam);
+      const variantLabel = variants.length > 1 ? `Prova ${String.fromCharCode(65 + clampInt(exam.variantIndex, 0, 25, 0))}` : 'Prova Única';
+
       if (exam.submitted) {
-        const passingScore = mod.exam?.passingScore ?? 7.0;
         const safeScore = clampNum(exam.score, 0, 10, 0);
         const safeCorrect = clampInt(exam.correctCount, 0, questions.length, 0);
         const passed = safeScore >= passingScore;
         const nextMod = this.getNextModule(mod.id);
         const phaseMods = this.getPhaseModules(mod.phaseId);
+        const cooldownLeftMs = !passed && exam.retryAvailableAt ? Math.max(0, exam.retryAvailableAt - Date.now()) : 0;
+        const inCooldown = cooldownLeftMs > 0;
+
         const topicStats = {};
         questions.forEach(q => {
           if (!topicStats[q.topic]) topicStats[q.topic] = { total: 0, ok: 0 };
@@ -1056,6 +1235,10 @@
         });
 
         const letters = ['A', 'B', 'C', 'D'];
+        const timeoutBannerHtml = exam.timedOut
+          ? `<div class="exam-timeout-banner">⏱ O tempo de 15 minutos encerrou e a prova foi corrigida automaticamente com as respostas marcadas.</div>`
+          : '';
+
         const unlockBannerHtml = nextMod
           ? passed
             ? `<div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.45);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -1063,7 +1246,7 @@
                  <button class="btn btn-primary" id="btn-go-next-mod">Avançar para ${this.escapeHtml(nextMod.code)} →</button>
                </div>`
             : `<div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.4);font-size:13px;color:#fecaca">
-                 <strong>🔒 ${this.escapeHtml(nextMod.code)} permanece bloqueado.</strong> Atinga pelo menos <strong>${passingScore.toFixed(1)} / 10.0</strong> nesta prova para desbloquear o próximo módulo.
+                 <strong>🔒 ${this.escapeHtml(nextMod.code)} permanece bloqueado.</strong> Atinga pelo menos <strong>${passingScore.toFixed(1)} / 10.0</strong> para desbloquear o próximo módulo. Revise a Base Técnica enquanto aguarda a próxima tentativa.
                </div>`
           : passed
             ? `<div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.45);font-size:13.5px;color:#a7f3d0">
@@ -1075,11 +1258,12 @@
           <div class="card" style="margin-bottom:20px;border-color:${passed ? 'var(--accent-emerald)' : 'var(--accent-rose)'}">
             <div class="card-header">
               <div>
-                <div class="card-title">Resultado da Prova Final</div>
+                <div class="card-title">Resultado da Prova Final (${this.escapeHtml(variantLabel)})</div>
                 <div class="card-subtitle">${safeCorrect} de ${questions.length} questões corretas • Nota de corte: ${passingScore.toFixed(1)}</div>
               </div>
               <span class="badge ${passed ? 'badge-basic' : 'badge-adv'}">${passed ? 'APROVADO' : 'REVISAR BASE'}</span>
             </div>
+            ${timeoutBannerHtml}
             <div style="display:flex;align-items:baseline;gap:14px;margin-bottom:16px">
               <div style="font-size:40px;font-weight:800;font-family:var(--font-mono);color:${passed ? 'var(--accent-emerald)' : 'var(--accent-rose)'}">
                 ${safeScore.toFixed(1)} <span style="font-size:18px;color:var(--text-muted)">/ 10.0</span>
@@ -1096,13 +1280,19 @@
                 </div>
               `).join('')}
             </div>
-            <button class="btn btn-secondary" id="btn-retake-exam">Refazer Prova Final</button>
+            <div class="exam-retake-bar">
+              <button class="btn ${inCooldown ? 'btn-secondary' : 'btn-primary'}" id="btn-retake-exam" ${inCooldown ? 'disabled' : ''}>
+                ${inCooldown ? `Aguarde ${formatCountdown(cooldownLeftMs)} para refazer` : 'Refazer Prova (Nova Versão Embaralhada)'}
+              </button>
+              ${inCooldown ? `<span class="exam-cooldown-note" id="exam-cooldown-note">Tempo de revisão obrigatório de 15 minutos após reprovação.</span>` : ''}
+            </div>
           </div>
 
           <h3 style="margin-bottom:14px;font-size:16px">Revisão Técnica Detalhada</h3>
           ${questions.map((q, idx) => {
             const userAns = exam.answers[q.id];
             const isOk = userAns === q.correctIndex;
+            const optOrder = this.getQuestionOptionOrder(exam, q);
             return `
               <div class="exam-question-card" style="border-color:${isOk ? 'rgba(16,185,129,0.45)' : 'rgba(244,63,94,0.45)'}">
                 <div class="exam-q-meta">
@@ -1111,14 +1301,14 @@
                 </div>
                 <div class="exam-q-text">${this.escapeHtml(q.question)}</div>
                 <div class="exam-options">
-                  ${q.options.map((opt, oi) => {
+                  ${optOrder.map((origIdx, displayIdx) => {
                     let cls = '';
-                    if (oi === q.correctIndex) cls = 'correct';
-                    else if (oi === userAns && !isOk) cls = 'wrong';
+                    if (origIdx === q.correctIndex) cls = 'correct';
+                    else if (origIdx === userAns && !isOk) cls = 'wrong';
                     return `
                       <div class="exam-option ${cls}" style="cursor:default">
-                        <span class="exam-opt-letter">${letters[oi]}</span>
-                        <span>${this.escapeHtml(opt)}</span>
+                        <span class="exam-opt-letter">${letters[displayIdx]}</span>
+                        <span>${this.escapeHtml(q.options[origIdx])}</span>
                       </div>
                     `;
                   }).join('')}
@@ -1142,52 +1332,111 @@
           });
         }
 
-        viewport.querySelector('#btn-retake-exam').addEventListener('click', () => {
-          exam.started = true;
-          exam.submitted = false;
-          exam.answers = {};
-          this.saveState();
+        const retakeBtn = viewport.querySelector('#btn-retake-exam');
+        if (inCooldown) {
+          this.activeExamInterval = setInterval(() => {
+            const left = exam.retryAvailableAt ? Math.max(0, exam.retryAvailableAt - Date.now()) : 0;
+            if (left <= 0) {
+              this.clearExamTimers();
+              retakeBtn.disabled = false;
+              retakeBtn.classList.remove('btn-secondary');
+              retakeBtn.classList.add('btn-primary');
+              retakeBtn.textContent = 'Refazer Prova (Nova Versão Embaralhada)';
+              const note = viewport.querySelector('#exam-cooldown-note');
+              if (note) note.textContent = 'Nova tentativa liberada!';
+            } else {
+              retakeBtn.textContent = `Aguarde ${formatCountdown(left)} para refazer`;
+            }
+          }, 1000);
+        }
+
+        retakeBtn.addEventListener('click', () => {
+          if (exam.retryAvailableAt && Date.now() < exam.retryAvailableAt) {
+            this.toast(`Aguarde ${formatCountdown(exam.retryAvailableAt - Date.now())} para iniciar nova tentativa.`);
+            return;
+          }
+          this.startNewExamAttempt(mod, exam);
           this.renderModuleSelector();
           this.renderExamView(viewport, mod);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         });
         return;
       }
 
-      // Active exam rendering
+      // Active exam rendering with 15-minute live countdown
+      if (!exam.expiresAt) {
+        exam.startedAt = Date.now();
+        exam.expiresAt = exam.startedAt + EXAM_DURATION_MS;
+        this.saveState();
+      }
+
       const answeredCount = Object.keys(exam.answers).length;
       const letters = ['A', 'B', 'C', 'D'];
+      const initialLeftMs = Math.max(0, exam.expiresAt - Date.now());
 
       viewport.innerHTML = `
-        <div class="lab-toolbar" style="margin-bottom:18px">
-          <div style="font-family:var(--font-mono);font-size:13px">
-            Respondidas: <strong id="exam-answered-count" style="color:var(--accent-cyan)">${answeredCount}</strong> / ${questions.length}
+        <div class="lab-toolbar exam-sticky-bar" style="margin-bottom:18px">
+          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+            <span class="badge badge-cyan">${this.escapeHtml(variantLabel)}</span>
+            <div style="font-family:var(--font-mono);font-size:13px">
+              Respondidas: <strong id="exam-answered-count" style="color:var(--accent-cyan)">${answeredCount}</strong> / ${questions.length}
+            </div>
+            <div class="exam-timer-chip" id="exam-timer-chip" aria-live="polite">
+              <span>⏱ Tempo restante:</span>
+              <strong id="exam-timer-val">${formatCountdown(initialLeftMs)}</strong>
+            </div>
           </div>
           <div style="display:flex;gap:10px">
-            <button class="btn btn-secondary" id="btn-cancel-exam">Pausar</button>
+            <button class="btn btn-secondary" id="btn-cancel-exam">Voltar ao Painel</button>
             <button class="btn btn-emerald" id="btn-submit-exam">Finalizar e Corrigir Prova</button>
           </div>
         </div>
 
         <div id="exam-questions-container">
-          ${questions.map((q, idx) => `
-            <div class="exam-question-card">
-              <div class="exam-q-meta">
-                <span>QUESTÃO ${idx + 1} DE ${questions.length}</span>
-                <span>${this.escapeHtml(q.topic)}</span>
+          ${questions.map((q, idx) => {
+            const optOrder = this.getQuestionOptionOrder(exam, q);
+            return `
+              <div class="exam-question-card">
+                <div class="exam-q-meta">
+                  <span>QUESTÃO ${idx + 1} DE ${questions.length}</span>
+                  <span>${this.escapeHtml(q.topic)}</span>
+                </div>
+                <div class="exam-q-text">${this.escapeHtml(q.question)}</div>
+                <div class="exam-options">
+                  ${optOrder.map((origIdx, displayIdx) => `
+                    <button class="exam-option ${exam.answers[q.id] === origIdx ? 'selected' : ''}" data-qid="${this.escapeHtml(q.id)}" data-oi="${origIdx}">
+                      <span class="exam-opt-letter">${letters[displayIdx]}</span>
+                      <span>${this.escapeHtml(q.options[origIdx])}</span>
+                    </button>
+                  `).join('')}
+                </div>
               </div>
-              <div class="exam-q-text">${this.escapeHtml(q.question)}</div>
-              <div class="exam-options">
-                ${q.options.map((opt, oi) => `
-                  <button class="exam-option ${exam.answers[q.id] === oi ? 'selected' : ''}" data-qid="${this.escapeHtml(q.id)}" data-oi="${oi}">
-                    <span class="exam-opt-letter">${letters[oi]}</span>
-                    <span>${this.escapeHtml(opt)}</span>
-                  </button>
-                `).join('')}
-              </div>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       `;
+
+      const timerValEl = viewport.querySelector('#exam-timer-val');
+      const timerChipEl = viewport.querySelector('#exam-timer-chip');
+
+      const updateTimerUi = () => {
+        const left = Math.max(0, exam.expiresAt - Date.now());
+        if (timerValEl) timerValEl.textContent = formatCountdown(left);
+        if (timerChipEl) {
+          timerChipEl.classList.toggle('timer-warn', left <= 3 * 60 * 1000 && left > 60 * 1000);
+          timerChipEl.classList.toggle('timer-danger', left <= 60 * 1000);
+        }
+        if (left <= 0) {
+          this.finalizeExam(mod, exam, true);
+          this.renderModuleSelector();
+          this.renderExamView(viewport, mod);
+          this.toast('Tempo de 15 minutos esgotado! Prova corrigida automaticamente.');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      };
+
+      updateTimerUi();
+      this.activeExamInterval = setInterval(updateTimerUi, 1000);
 
       viewport.querySelectorAll('.exam-option').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1212,17 +1461,7 @@
             return;
           }
         }
-        let ok = 0;
-        questions.forEach(q => {
-          if (exam.answers[q.id] === q.correctIndex) ok += 1;
-        });
-        exam.correctCount = ok;
-        exam.totalQuestions = questions.length;
-        exam.score = Number(((ok / questions.length) * 10).toFixed(1));
-        exam.submitted = true;
-        exam.started = false;
-        exam.completedAt = new Date().toISOString();
-        this.saveState();
+        this.finalizeExam(mod, exam, false);
         this.renderModuleSelector();
         this.renderExamView(viewport, mod);
         window.scrollTo({ top: 0, behavior: 'smooth' });

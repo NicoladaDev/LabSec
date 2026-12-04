@@ -667,6 +667,176 @@
           reference: 'Cisco CCNA / Roteamento Estático',
           explanation: 'Com AD maior que 110 (ex.: 120), o OSPF permanece ativo como principal. Se o link OSPF cair e a rota for removida da tabela, a rota estática flutuante entra automaticamente.'
         }
+      ],
+      questionsAlt: [
+        {
+          id: 'm3b1',
+          topic: 'Roteamento & LPM',
+          question: 'Quando dois protocolos dinâmicos diferentes (ex.: EIGRP com AD 90 e OSPF com AD 110) anunciam exatamente o MESMO prefixo 10.10.20.0/24, qual critério o roteador utiliza para decidir qual rota instalar na tabela de roteamento?',
+          options: [
+            'Escolhe o protocolo com a MAIOR Distância Administrativa.',
+            'Escolhe o protocolo com a MENOR Distância Administrativa (EIGRP, AD 90).',
+            'Soma as duas Distâncias Administrativas e divide por 2.',
+            'Descarta ambas as rotas por segurança.'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco CCNA / Tabela RIB',
+          explanation: 'Para o mesmo prefixo exato, a Distância Administrativa (AD) mede a confiabilidade da fonte da rota: menor AD vence (EIGRP 90 < OSPF 110).'
+        },
+        {
+          id: 'm3b2',
+          topic: 'OSPF',
+          question: 'Na arquitetura OSPF multi-área, qual é o papel específico de um roteador ABR (Area Border Router)?',
+          options: [
+            'Trocar rotas BGP exclusivamente com operadoras externas.',
+            'Interligar uma ou mais áreas regulares à Área 0 (Backbone), mantendo LSDBs separadas por área.',
+            'Substituir switches Camada 2 em portas de acesso de usuários.',
+            'Converter endereços IPv4 em endereços MAC.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 2328 (OSPFv2)',
+          explanation: 'O ABR possui interfaces na Área 0 e em áreas não-backbone, conectando todas as áreas da rede OSPF ao backbone.'
+        },
+        {
+          id: 'm3b3',
+          topic: 'OSPF',
+          question: 'Por que roteadores OSPF em um segmento Ethernet multiacesso elegem um DR (Designated Router) e um BDR (Backup Designated Router)?',
+          options: [
+            'Para criptografar o tráfego HTTP da rede.',
+            'Para reduzir drasticamente o número de adjacências completas e a inundação redundante de LSAs no segmento.',
+            'Para limitar a rede a 15 saltos como no RIP.',
+            'Para desativar o protocolo ARP.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 2328 (OSPFv2)',
+          explanation: 'Sem DR/BDR, N roteadores formariam N(N-1)/2 adjacências completas. Com DR/BDR, todos os DROTHERs trocam LSAs centralizadamente via DR/BDR.'
+        },
+        {
+          id: 'm3b4',
+          topic: 'OSPF',
+          question: 'Qual par de parâmetros precisa coincidir obrigatoriamente entre dois roteadores vizinhos na mesma sub-rede para que fechem adjacência OSPF?',
+          options: [
+            'Mesmo Router-ID e mesmo endereço IP.',
+            'Mesmo Area ID, mesmos timers Hello/Dead, mesma máscara de sub-rede e mesma autenticação.',
+            'Mesmo hostname e mesmo fabricante de hardware.',
+            'Mesma porta TCP 179 e mesmo ASN.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 2328 (OSPFv2) / Cisco CCNA',
+          explanation: 'Router-IDs devem ser ÚNICOS; já Area ID, Hello/Dead timers, máscara e autenticação precisam ser idênticos para formar adjacência.'
+        },
+        {
+          id: 'm3b5',
+          topic: 'BGP-4',
+          question: 'Como um roteador BGP evita loops de roteamento entre Sistemas Autônomos distintos (eBGP)?',
+          options: [
+            'Usando limite máximo de 15 saltos.',
+            'Inspecionando o atributo AS-PATH e descartando qualquer anúncio que já contenha seu próprio ASN.',
+            'Enviando quadros BPDU a cada 2 segundos.',
+            'Desabilitando o protocolo TCP.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 4271 (BGP-4)',
+          explanation: 'Cada AS adiciona seu número ao atributo AS-PATH ao anunciar uma rota via eBGP; se um roteador vir seu próprio ASN no caminho, descarta o anúncio para evitar loop.'
+        },
+        {
+          id: 'm3b6',
+          topic: 'BGP-4',
+          question: 'Qual mecanismo de segurança moderno na Internet permite validar criptograficamente se um ASN tem autorização legítima para anunciar determinado prefixo IP no BGP?',
+          options: [
+            'RPKI (Resource Public Key Infrastructure / ROAs).',
+            'WEP-128.',
+            'Spanning Tree Protocol.',
+            'APIPA.'
+          ],
+          correctIndex: 0,
+          reference: 'RFC 6480 / RFC 6811 (RPKI)',
+          explanation: 'O RPKI utiliza certificados e objetos ROA (Route Origin Authorization) para que roteadores rejeitem anúncios inválidos e mitiguem BGP Hijacking.'
+        },
+        {
+          id: 'm3b7',
+          topic: 'IPv6 Compressão',
+          question: 'Qual é a forma canônica comprimida correta do endereço IPv6 "fe80:0000:0000:0000:0000:0000:0000:0001" segundo a RFC 5952?',
+          options: [
+            'fe80::0001',
+            'fe80::1',
+            'FE80::1',
+            'fe80:0::1'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 5952',
+          explanation: 'A RFC 5952 exige minúsculas, remoção dos zeros à esquerda (0001 → 1) e substituição da sequência de blocos zerados por "::" → fe80::1.'
+        },
+        {
+          id: 'm3b8',
+          topic: 'IPv6 Arquitetura',
+          question: 'Qual é o tamanho fixo do cabeçalho principal de um pacote IPv6 e o que aconteceu com a fragmentação por roteadores intermediários?',
+          options: [
+            '20 bytes variáveis; roteadores fragmentam sempre.',
+            '40 bytes fixos; roteadores intermediários NÃO fragmentam pacotes IPv6 (apenas o host de origem fragmenta usando Path MTU Discovery).',
+            '128 bytes fixos; a fragmentação ocorre nos switches L2.',
+            '64 bytes variáveis; sem suporte a cabeçalhos de extensão.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 8200 (IPv6 Specification)',
+          explanation: 'O cabeçalho IPv6 tem 40 bytes fixos para acelerar o encaminhamento em hardware; roteadores nunca fragmentam — o emissor ajusta o tamanho via Path MTU Discovery (ICMPv6).'
+        },
+        {
+          id: 'm3b9',
+          topic: 'IPv6 Endereçamento',
+          question: 'Qual prefixo IPv6 representa endereços ULA (Unique Local Addresses — equivalentes conceituais ao espaço privado interno) e qual representa o endereço de Loopback IPv6?',
+          options: [
+            'ULA = fc00::/7 (prática fd00::/8); Loopback = ::1/128.',
+            'ULA = 2000::/3; Loopback = 127.0.0.1.',
+            'ULA = ff00::/8; Loopback = fe80::1.',
+            'ULA = 2001:db8::/32; Loopback = ::/0.'
+          ],
+          correctIndex: 0,
+          reference: 'RFC 4193 (ULA) & RFC 4291',
+          explanation: 'fc00::/7 (sendo fd00::/8 gerado localmente) define endereços ULA não roteáveis na Internet pública, e ::1/128 é o endereço único de loopback IPv6.'
+        },
+        {
+          id: 'm3b10',
+          topic: 'IPv6 Arquitetura',
+          question: 'O que acontece em uma rede IPv6 se um administrador bloquear 100% dos pacotes ICMPv6 no firewall?',
+          options: [
+            'Apenas o comando ping para de funcionar, sem nenhum outro impacto.',
+            'A rede IPv6 quebra severamente, pois NDP (resolução de MAC), DAD, SLAAC e Path MTU Discovery dependem de mensagens ICMPv6.',
+            'A velocidade da rede dobra.',
+            'Os pacotes são convertidos automaticamente para IPv4.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 4890 (ICMPv6 Filtering)',
+          explanation: 'Diferente do IPv4, o IPv6 depende de ICMPv6 para funções vitais (NDP, DAD, SLAAC, Packet Too Big). A RFC 4890 recomenda filtragem granular, nunca bloqueio total.'
+        },
+        {
+          id: 'm3b11',
+          topic: 'Roteamento & LPM',
+          question: 'Qual rota padrão (Default Route) captura qualquer destino sem rota mais específica em IPv4 e em IPv6, respectivamente?',
+          options: [
+            '255.255.255.255/32 e ff02::1/128',
+            '0.0.0.0/0 e ::/0',
+            '127.0.0.0/8 e ::1/128',
+            '192.168.0.0/16 e fe80::/10'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 4632 / RFC 4291',
+          explanation: 'O prefixo de comprimento zero (0.0.0.0/0 em IPv4 e ::/0 em IPv6) atua como rota de último recurso (Gateway of Last Resort).'
+        },
+        {
+          id: 'm3b12',
+          topic: 'BGP-4',
+          question: 'Qual é a diferença entre uma sessão eBGP e uma sessão iBGP quanto aos Sistemas Autônomos e à Distância Administrativa padrão (Cisco)?',
+          options: [
+            'eBGP liga ASNs diferentes (AD 20); iBGP liga roteadores dentro do MESMO ASN (AD 200).',
+            'eBGP roda dentro do mesmo ASN (AD 110); iBGP roda entre ISPs (AD 120).',
+            'iBGP usa UDP 520; eBGP usa ICMP.',
+            'Não existe diferença de Distância Administrativa entre eBGP e iBGP.'
+          ],
+          correctIndex: 0,
+          reference: 'RFC 4271 / Cisco CCNA',
+          explanation: 'eBGP conecta ASNs distintos (AD 20) e iBGP propaga rotas externas internamente no mesmo AS (AD 200, evitando preferência indevida sobre o IGP interno).'
+        }
       ]
     }
   };

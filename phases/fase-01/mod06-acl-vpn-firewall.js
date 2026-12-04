@@ -804,6 +804,176 @@
           reference: 'NIST SP 800-41 / Princípio do Menor Privilégio',
           explanation: 'Aplicar "permit ip any any" inbound na interface externa viola o princípio do menor privilégio e abre o perímetro para a Internet.'
         }
+      ],
+      questionsAlt: [
+        {
+          id: 'm6b1',
+          topic: 'ACLs',
+          question: 'Em uma ACL Estendida, um administrador coloca "deny tcp 10.10.20.0 0.0.0.255 any eq 22" na linha #10 e "permit tcp host 10.10.20.5 any eq 22" na linha #20. O que ocorre quando o host 10.10.20.5 tenta acessar SSH?',
+          options: [
+            'O acesso é permitido porque a linha #20 é mais específica.',
+            'O acesso é BLOQUEADO (ACL Shadowing), pois a avaliação é Top-Down e o pacote casa primeiro com a regra genérica DENY da linha #10.',
+            'O roteador reordena as duas linhas automaticamente.',
+            'O pacote é redirecionado para a porta 443.'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco CCNA 200-301 / ACL Top-Down',
+          explanation: 'Em ACLs Top-Down, a primeira correspondência encerra a busca. Regras mais específicas (host) devem sempre ficar ACIMA de regras genéricas (sub-rede).'
+        },
+        {
+          id: 'm6b2',
+          topic: 'ACLs',
+          question: 'Na sintaxe de ACLs Cisco IOS, o que significam respectivamente as palavras-chave "host 10.0.0.5" e "any"?',
+          options: [
+            'host = Wildcard 255.255.255.255; any = Wildcard 0.0.0.0.',
+            'host = Wildcard 0.0.0.0 (um único IP exato); any = 0.0.0.0 255.255.255.255 (qualquer IP).',
+            'host = qualquer sub-rede /24; any = apenas a interface loopback.',
+            'Ambas equivalem à máscara 255.255.255.0.'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco CCNA 200-301',
+          explanation: 'Na Wildcard Mask, bit 0 verifica e bit 1 ignora: 0.0.0.0 ("host") exige correspondência exata nos 32 bits, e 255.255.255.255 ("any") casa com qualquer endereço IP.'
+        },
+        {
+          id: 'm6b3',
+          topic: 'ACLs',
+          question: 'Qual é a Wildcard Mask correspondente a uma sub-rede /26 (máscara 255.255.255.192)?',
+          options: [
+            '0.0.0.255',
+            '0.0.0.63',
+            '0.0.0.31',
+            '0.0.0.127'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco CCNA / Cálculo de Wildcard',
+          explanation: '255.255.255.255 − 255.255.255.192 = 0.0.0.63.'
+        },
+        {
+          id: 'm6b4',
+          topic: 'ACLs',
+          question: 'Dois computadores (192.168.10.10/24 e 192.168.10.20/24) estão conectados ao mesmo Switch Camada 2. Uma ACL configurada na interface LAN do roteador (192.168.10.1) conseguirá bloquear a comunicação direta entre eles?',
+          options: [
+            'Sim, o roteador intercepta automaticamente todo tráfego do switch.',
+            'Não, pois hosts na mesma sub-rede comunicam-se diretamente via Switch L2 e seus pacotes nunca atravessam o roteador.',
+            'Sim, desde que a ACL seja Padrão.',
+            'Sim, mas apenas para tráfego UDP.'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco CCNA / Arquitetura L2 vs L3',
+          explanation: 'ACLs de roteador filtram apenas pacotes roteados (L3) que entram ou saem de suas interfaces. Tráfego intra-VLAN permanece no Switch L2.'
+        },
+        {
+          id: 'm6b5',
+          topic: 'VPN & IPsec',
+          question: 'Quais portas UDP são utilizadas pelo protocolo IKEv2 na negociação de túneis VPN IPsec (incluindo travessia de NAT — NAT-T)?',
+          options: [
+            'TCP 80 e TCP 443.',
+            'UDP 500 (IKE) e UDP 4500 (NAT-Traversal).',
+            'UDP 53 e UDP 67.',
+            'TCP 22 e TCP 23.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 7296 (IKEv2) / RFC 3948 (NAT-T)',
+          explanation: 'IKE/IKEv2 negocia associações de segurança na porta UDP 500 e migra para UDP 4500 quando há dispositivos NAT no caminho (encapsulamento ESP em UDP).'
+        },
+        {
+          id: 'm6b6',
+          topic: 'VPN & Criptografia Moderna',
+          question: 'Qual protocolo de VPN moderno opera sobre UDP (padrão porta 51820), possui base de código enxuta e utiliza criptografia moderna como ChaCha20-Poly1305 e Curve25519?',
+          options: [
+            'PPTP',
+            'WireGuard',
+            'Telnet Tunnel',
+            'SSL 2.0'
+          ],
+          correctIndex: 1,
+          reference: 'WireGuard Protocol / Criptografia Moderna',
+          explanation: 'O WireGuard é uma VPN moderna de alto desempenho integrada ao kernel Linux, utilizando primitivas criptográficas auditadas (ChaCha20, Poly1305, Curve25519, BLAKE2s).'
+        },
+        {
+          id: 'm6b7',
+          topic: 'VPN & IPsec',
+          question: 'Qual é a diferença prática entre VPN "Full Tunnel" e VPN "Split Tunnel" para funcionários em trabalho remoto?',
+          options: [
+            'No Full Tunnel, todo o tráfego (inclusive Internet) passa pelo túnel corporativo e controles de segurança; no Split Tunnel, apenas o tráfego destinado às redes corporativas usa a VPN.',
+            'No Split Tunnel, o túnel não possui criptografia.',
+            'Full Tunnel funciona apenas entre servidores Linux.',
+            'Não há diferença de roteamento entre os dois modos.'
+          ],
+          correctIndex: 0,
+          reference: 'NIST SP 800-77 / CompTIA Security+',
+          explanation: 'Full Tunnel aplica inspeção corporativa sobre 100% do tráfego do usuário remoto; Split Tunnel economiza banda da matriz enviando tráfego geral direto pela Internet local.'
+        },
+        {
+          id: 'm6b8',
+          topic: 'Firewalls',
+          question: 'O que um NGFW (Next-Generation Firewall) acrescenta além das capacidades de um Firewall Stateful tradicional?',
+          options: [
+            'Apenas bloqueio por endereço MAC.',
+            'Inspeção profunda de pacotes (DPI) na Camada 7 com identificação de aplicações, IPS integrado, controle por identidade de usuário e inspeção TLS.',
+            'Elimina a necessidade de senhas nos servidores.',
+            'Substitui o cabeamento estruturado da LAN.'
+          ],
+          correctIndex: 1,
+          reference: 'NIST SP 800-41 / Gartner NGFW',
+          explanation: 'NGFWs combinam controle Stateful L3/L4 com visibilidade de aplicação L7 (App-ID), prevenção de intrusões (IPS) e políticas baseadas em usuários.'
+        },
+        {
+          id: 'm6b9',
+          topic: 'IDS vs. IPS',
+          question: 'Qual é a principal limitação de um IDS/IPS configurado exclusivamente com detecção baseada em ASSINATURAS (Signature-Based)?',
+          options: [
+            'Gera sempre 100% de falsos positivos.',
+            'Não consegue detectar ataques inéditos (Zero-Day) cuja assinatura ainda não exista na base de regras.',
+            'Não funciona em redes Ethernet.',
+            'Desliga o servidor DNS automaticamente.'
+          ],
+          correctIndex: 1,
+          reference: 'NIST SP 800-94',
+          explanation: 'Assinaturas oferecem alta precisão para ameaças conhecidas, mas falham em ataques Zero-Day inéditos — por isso sensores modernos combinam assinaturas com detecção por anomalias/comportamento.'
+        },
+        {
+          id: 'm6b10',
+          topic: 'IDS vs. IPS',
+          question: 'Qual risco operacional precisa ser gerenciado com cuidado (tuning) ao colocar um sensor IPS operando em modo INLINE em frente a sistemas críticos de produção?',
+          options: [
+            'O IPS não consegue descartar pacotes.',
+            'Falsos Positivos podem bloquear tráfego legítimo e causar indisponibilidade; além disso, uma falha de hardware no IPS sem fail-open/HA pode interromper o link.',
+            'O IPS converte HTTPS em HTTP claro.',
+            'O IPS apaga automaticamente as tabelas MAC dos switches.'
+          ],
+          correctIndex: 1,
+          reference: 'NIST SP 800-94 / Engenharia SOC',
+          explanation: 'Como o IPS fica em série no tráfego (inline), regras mal calibradas geram bloqueios indevidos (falsos positivos) e exigem arquitetura de alta disponibilidade.'
+        },
+        {
+          id: 'm6b11',
+          topic: 'VPN & IPsec',
+          question: 'Por que administradores frequentemente combinam GRE over IPsec em túneis Site-to-Site quando precisam rodar protocolos de roteamento dinâmico como OSPF entre matriz e filial?',
+          options: [
+            'Porque o IPsec puro em modo túnel tradicional não transporta tráfego multicast/broadcast nativamente, enquanto o túnel GRE encapsula multicast e o IPsec criptografa o GRE.',
+            'Porque o GRE já criptografa com AES-256 sozinho.',
+            'Porque o OSPF só funciona em portas TCP 443.',
+            'Para reduzir o tamanho da chave criptográfica para 56 bits.'
+          ],
+          correctIndex: 0,
+          reference: 'RFC 2784 (GRE) / RFC 4301 (IPsec)',
+          explanation: 'GRE suporta encapsulamento de pacotes multicast (como OSPF Hello), mas não tem criptografia; encapsulá-lo dentro de IPsec une suporte a roteamento dinâmico com segurança forte.'
+        },
+        {
+          id: 'm6b12',
+          topic: 'Firewalls & Perímetro',
+          question: 'Na arquitetura de perímetro de rede, qual é a função de uma porta SPAN (Port Mirroring) ou de um Network TAP em relação a um IDS passivo?',
+          options: [
+            'Bloquear pacotes maliciosos antes que cheguem ao switch.',
+            'Fornecer uma cópia espelhada do tráfego de rede ao IDS fora da linha principal (out-of-band), sem adicionar latência ao fluxo de produção.',
+            'Substituir o túnel VPN IPsec.',
+            'Atribuir endereços IP via DHCP.'
+          ],
+          correctIndex: 1,
+          reference: 'NIST SP 800-94',
+          explanation: 'Portas SPAN (switch) ou Network TAPs entregam uma cópia passiva dos quadros ao sensor IDS, permitindo visibilidade total sem risco de derrubar o link.'
+        }
       ]
     }
   };

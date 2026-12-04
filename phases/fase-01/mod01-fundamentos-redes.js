@@ -893,6 +893,176 @@
           reference: 'TIA-568 Optical Fiber / RFC 6335 (IANA Port Ranges)',
           explanation: 'Fibra Multimodo (MMF) tem núcleo mais largo (50/62,5 µm) para curtas distâncias em LAN/Data Center; Monomodo (SMF) tem núcleo fino (9 µm) com laser para longas distâncias (WAN/MAN). As faixas IANA oficiais são 0–1023, 1024–49151 e 49152–65535.'
         }
+      ],
+      questionsAlt: [
+        {
+          id: 'm1b1',
+          topic: 'Fundamentos e Classificações',
+          question: 'Por que a ARPANET adotou a comutação de pacotes (packet switching) em vez da comutação de circuitos tradicional da telefonia?',
+          options: [
+            'Para reservar um fio físico exclusivo entre dois computadores mesmo sem envio de dados.',
+            'Para dividir dados em pacotes independentes que podem seguir rotas alternativas, tolerando falhas parciais e compartilhando melhor os enlaces.',
+            'Para eliminar a necessidade de qualquer protocolo de endereçamento.',
+            'Para impedir que universidades interligassem redes diferentes.'
+          ],
+          correctIndex: 1,
+          reference: 'História da Internet / RFC 1122',
+          explanation: 'A comutação de pacotes fragmenta a comunicação em pacotes roteados dinamicamente, garantindo resiliência a falhas e uso eficiente da largura de banda.'
+        },
+        {
+          id: 'm1b2',
+          topic: 'Fundamentos e Classificações',
+          question: 'Uma empresa interliga sua matriz em São Paulo a uma filial no Rio de Janeiro por meio de um link dedicado de operadora. Como essa interconexão é classificada?',
+          options: [
+            'PAN (Personal Area Network)',
+            'WAN (Wide Area Network)',
+            'WLAN (Wireless Local Area Network)',
+            'SAN (Storage Area Network)'
+          ],
+          correctIndex: 1,
+          reference: 'Cisco CCNA / CompTIA Network+',
+          explanation: 'Conexões que ultrapassam grandes distâncias geográficas (entre cidades, estados ou países) utilizando infraestrutura de operadoras são classificadas como WAN.'
+        },
+        {
+          id: 'm1b3',
+          topic: 'Modelos OSI e TCP/IP',
+          question: 'Em qual camada do Modelo OSI ocorrem a criptografia TLS/SSL, a compressão GZIP e a codificação de caracteres (UTF-8 / JSON)?',
+          options: [
+            'Camada 2 — Enlace de Dados',
+            'Camada 4 — Transporte',
+            'Camada 6 — Apresentação',
+            'Camada 1 — Física'
+          ],
+          correctIndex: 2,
+          reference: 'ISO/IEC 7498-1 (Modelo OSI)',
+          explanation: 'A Camada 6 (Apresentação) traduz formatos de dados, aplica compressão e realiza criptografia/descriptografia antes de entregar os dados à Camada de Aplicação.'
+        },
+        {
+          id: 'm1b4',
+          topic: 'Modelos OSI e TCP/IP',
+          question: 'Qual é a diferença operacional principal entre TCP e UDP na Camada de Transporte?',
+          options: [
+            'TCP é orientado à conexão, confiável e ordenado (com 3-Way Handshake); UDP é sem conexão, leve e de menor latência.',
+            'UDP exige 3-Way Handshake e retransmissão; TCP não usa números de porta.',
+            'TCP funciona apenas em redes Wi-Fi; UDP funciona apenas em fibra óptica.',
+            'Ambos operam na Camada 2 usando endereços MAC.'
+          ],
+          correctIndex: 0,
+          reference: 'RFC 9293 (TCP) & RFC 768 (UDP)',
+          explanation: 'O TCP garante entrega confiável e ordenada via handshake, ACKs e controle de fluxo. O UDP prioriza baixa sobrecarga e rapidez, sem estabelecer sessão prévia.'
+        },
+        {
+          id: 'm1b5',
+          topic: 'Encapsulamento, PDUs e Portas',
+          question: 'Ao receber bits do cabo Ethernet e subir até o navegador (desencapsulamento), qual é a ordem correta de processamento das PDUs?',
+          options: [
+            'Dados → Segmento → Pacote → Quadro → Bits.',
+            'Bits → Quadro (Frame) → Pacote (Packet) → Segmento → Dados.',
+            'Bits → Pacote → Quadro → Dados → Segmento.',
+            'Quadro → Bits → Segmento → Pacote → Dados.'
+          ],
+          correctIndex: 1,
+          reference: 'ISO/IEC 7498-1 / Cisco CCNA',
+          explanation: 'No destino, o desencapsulamento sobe da Camada 1 para a 7: Bits (L1) → Quadro (L2) → Pacote (L3) → Segmento/Datagrama (L4) → Dados (L7).'
+        },
+        {
+          id: 'm1b6',
+          topic: 'Encapsulamento, PDUs e Portas',
+          question: 'Qual campo adicionado como trailer (rodapé) na Camada 2 do quadro Ethernet permite à placa de rede verificar se houve corrupção de bits no meio físico?',
+          options: [
+            'TTL (Time to Live)',
+            'FCS (Frame Check Sequence / CRC-32)',
+            'Porta Efêmera',
+            'Window Size'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.3 (Ethernet)',
+          explanation: 'O campo FCS (Frame Check Sequence) no final do quadro Ethernet utiliza CRC-32 para detectar erros de transmissão e descartar quadros corrompidos.'
+        },
+        {
+          id: 'm1b7',
+          topic: 'Encapsulamento, PDUs e Portas',
+          question: 'Quando um computador acessa um servidor Web dentro da MESMA rede local (LAN) passando apenas por um Switch Camada 2, o que o switch faz com os endereços IP e MAC do quadro?',
+          options: [
+            'Substitui o IP de origem pelo IP do switch.',
+            'Substitui o MAC de destino pelo MAC do roteador.',
+            'Mantém intactos tanto os endereços IP quanto os endereços MAC de origem e destino, apenas comutando o quadro pela porta correta.',
+            'Remove o cabeçalho TCP e reencapsula em UDP.'
+          ],
+          correctIndex: 2,
+          reference: 'IEEE 802.1D / Cisco CCNA',
+          explanation: 'Switches Camada 2 são transparentes ao endereçamento: eles leem o MAC para encaminhar o quadro, sem alterar o cabeçalho L2 nem o pacote IP L3.'
+        },
+        {
+          id: 'm1b8',
+          topic: 'Encapsulamento, PDUs e Portas',
+          question: 'Em uma requisição de cliente para um servidor HTTPS, qual faixa de portas IANA o sistema operacional do cliente normalmente escolhe como porta de ORIGEM?',
+          options: [
+            'Porta fixa 443 obrigatoriamente.',
+            'Uma porta dinâmica/efêmera (faixa oficial IANA 49152–65535).',
+            'Porta 0 reservada.',
+            'Apenas portas entre 1 e 20.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 6335 (IANA Port Ranges)',
+          explanation: 'O cliente abre uma porta efêmera aleatória na origem (49152–65535) para diferenciar múltiplas sessões simultâneas rumo à porta bem conhecida de destino (TCP 443).'
+        },
+        {
+          id: 'm1b9',
+          topic: 'Dispositivos e Meios Físicos',
+          question: 'Qual é o comprimento máximo padronizado de um enlace metálico de par trançado UTP (Cat5e/Cat6/Cat6a) em redes Ethernet segundo a norma TIA/EIA-568?',
+          options: [
+            '25 metros',
+            '100 metros',
+            '550 metros',
+            '2 quilômetros'
+          ],
+          correctIndex: 1,
+          reference: 'TIA/EIA-568 / IEEE 802.3',
+          explanation: 'O padrão TIA/EIA-568 define o limite de 100 metros por canal UTP (90m de cabeamento horizontal + 10m de patch cords) antes que a atenuação degrade o sinal.'
+        },
+        {
+          id: 'm1b10',
+          topic: 'Dispositivos e Meios Físicos',
+          question: 'Por que um Hub (Camada 1) foi substituído pelo Switch (Camada 2) em redes corporativas modernas?',
+          options: [
+            'Porque o Hub repete o sinal elétrico para todas as portas em um único domínio de colisão (Half-Duplex), reduzindo desempenho e facilitando sniffing.',
+            'Porque o Hub só aceita fibra óptica monomodo.',
+            'Porque o Switch elimina a necessidade de cabos de rede.',
+            'Porque o Hub opera na Camada 7 filtrando URLs.'
+          ],
+          correctIndex: 0,
+          reference: 'IEEE 802.3 / Cisco CCNA',
+          explanation: 'Hubs replicam bits em todas as portas em um domínio de colisão único (half-duplex). Switches L2 criam um domínio de colisão dedicado por porta em full-duplex.'
+        },
+        {
+          id: 'm1b11',
+          topic: 'Mercado & Cibersegurança (CCNA / SOC L1)',
+          question: 'Em qual camada do modelo OSI atua um ataque de ARP Spoofing (envenenamento de cache ARP) dentro de uma LAN?',
+          options: [
+            'Camada 1 — Física',
+            'Camada 2 — Enlace de Dados',
+            'Camada 4 — Transporte',
+            'Camada 7 — Aplicação'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 826 / CompTIA Security+',
+          explanation: 'O ARP Spoofing envia respostas ARP falsas na rede local para associar o MAC do atacante ao IP do gateway, configurando um ataque MITM na Camada 2.'
+        },
+        {
+          id: 'm1b12',
+          topic: 'Mercado & Cibersegurança (CCNA / SOC L1)',
+          question: 'Qual organização internacional publica as especificações técnicas oficiais (RFCs) dos protocolos TCP/IP da Internet?',
+          options: [
+            'IETF (Internet Engineering Task Force)',
+            'W3C (World Wide Web Consortium) apenas',
+            'ISO apenas para cabos coaxiais',
+            'Anatel'
+          ],
+          correctIndex: 0,
+          reference: 'IETF / RFC 2026',
+          explanation: 'O IETF desenvolve e publica os padrões abertos da Internet na forma de documentos RFC (Request for Comments).'
+        }
       ]
     }
   };

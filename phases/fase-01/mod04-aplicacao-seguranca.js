@@ -613,6 +613,176 @@
           reference: 'Cisco IOS Security Command Reference',
           explanation: 'A palavra-chave "log" registra eventos de correspondência no syslog para auditoria e monitoramento de segurança, sem relação com autenticação/login.'
         }
+      ],
+      questionsAlt: [
+        {
+          id: 'm4b1',
+          topic: 'Fundamentos de SI',
+          question: 'Qual pilar adicional à Tríade CID impede que o autor de uma transação ou documento assinado digitalmente negue posteriormente tê-lo enviado?',
+          options: [
+            'Disponibilidade',
+            'Não-Repúdio (Irretratabilidade)',
+            'Compressão de dados',
+            'Fragmentação IP'
+          ],
+          correctIndex: 1,
+          reference: 'ISO/IEC 27000 / CIANA',
+          explanation: 'O Não-Repúdio (garantido por assinaturas digitais com chave privada e logs íntegros) comprova a autoria e impede negação posterior.'
+        },
+        {
+          id: 'm4b2',
+          topic: 'Fundamentos de SI',
+          question: 'Uma empresa decide contratar um seguro cibernético para cobrir perdas financeiras caso ocorra um incidente de ransomware. Qual estratégia de tratamento de risco foi aplicada?',
+          options: [
+            'Evitar o risco',
+            'Transferir (ou compartilhar) o risco',
+            'Ignorar a vulnerabilidade',
+            'Eliminar o ativo'
+          ],
+          correctIndex: 1,
+          reference: 'ISO/IEC 27005 / NIST RMF',
+          explanation: 'Transferir risco significa repassar parte do impacto financeiro ou operacional a terceiros (como seguradoras ou contratos com cláusulas de responsabilidade).'
+        },
+        {
+          id: 'm4b3',
+          topic: 'Fundamentos de SI',
+          question: 'Quantas etapas compõem o NIST Risk Management Framework (RMF — SP 800-37 Rev 2) e qual etapa inicia o ciclo?',
+          options: [
+            '5 etapas, iniciando em Recover.',
+            '7 etapas, iniciando em Prepare.',
+            '3 etapas, iniciando em Monitor.',
+            '4 etapas, iniciando em Authorize.'
+          ],
+          correctIndex: 1,
+          reference: 'NIST SP 800-37 Rev 2',
+          explanation: 'O NIST RMF Rev 2 possui 7 etapas: Prepare, Categorize, Select, Implement, Assess, Authorize e Monitor.'
+        },
+        {
+          id: 'm4b4',
+          topic: 'Camada de Aplicação',
+          question: 'O que define tecnicamente um "Socket" na comunicação em redes TCP/IP?',
+          options: [
+            'Apenas o endereço MAC da placa de rede.',
+            'A combinação de um Endereço IP com um número de Porta de Transporte (ex.: 203.0.113.10:443).',
+            'O cabo de fibra óptica conectado ao switch.',
+            'O nome do fabricante do roteador.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 9293 / Engenharia de Redes',
+          explanation: 'Um socket (IP + Porta L4) identifica unicamente um ponto de extremidade de comunicação de uma aplicação em um host da rede.'
+        },
+        {
+          id: 'm4b5',
+          topic: 'Camada de Aplicação',
+          question: 'Em qual situação o protocolo DNS utiliza TCP porta 53 em vez de UDP porta 53?',
+          options: [
+            'Nunca; DNS só funciona em UDP.',
+            'Em transferências de zona (AXFR/IXFR) e quando respostas DNS (como com DNSSEC) excedem o limite de tamanho padrão em UDP.',
+            'Apenas quando o computador não tem endereço IP.',
+            'Apenas para enviar e-mails SMTP.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 1035 / RFC 7766 (DNS over TCP)',
+          explanation: 'Consultas simples usam UDP/53 pela baixa latência, mas transferências de zona e respostas truncadas/grandes usam TCP/53.'
+        },
+        {
+          id: 'm4b6',
+          topic: 'Camada de Aplicação',
+          question: 'Quais protocolos criptografam consultas DNS em trânsito para proteger a privacidade do usuário contra espionagem na rede local ou no ISP?',
+          options: [
+            'Telnet e FTP.',
+            'DoT (DNS over TLS — TCP 853) e DoH (DNS over HTTPS — TCP 443).',
+            'ARP e ICMP.',
+            'HTTP/1.0 e POP3.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 7858 (DoT) & RFC 8484 (DoH)',
+          explanation: 'DoT encapsula consultas DNS em TLS na porta TCP 853, e DoH encapsula consultas DNS em HTTPS na porta TCP 443.'
+        },
+        {
+          id: 'm4b7',
+          topic: 'Camada de Aplicação',
+          question: 'Qual porta e protocolo são recomendados atualmente para submissão autenticada de e-mails com criptografia STARTTLS e para leitura sincronizada segura (IMAPS)?',
+          options: [
+            'SMTP TCP 587 (submissão) e IMAPS TCP 993.',
+            'UDP 25 e UDP 110.',
+            'TCP 23 e TCP 21.',
+            'UDP 67 e UDP 68.'
+          ],
+          correctIndex: 0,
+          reference: 'RFC 6409 / RFC 8314 / IANA',
+          explanation: 'TCP 587 com STARTTLS é o padrão para submissão autenticada de e-mail, e IMAPS (TCP 993) protege a leitura/sincronização com TLS.'
+        },
+        {
+          id: 'm4b8',
+          topic: 'Segurança de Redes',
+          question: 'Qual é o risco imediato de manter um servidor administrativo acessível via Telnet (TCP 23) em uma rede corporativa?',
+          options: [
+            'Telnet consome mais fibra óptica que SSH.',
+            'Credenciais de login e comandos trafegam em texto claro, podendo ser capturados trivialmente por sniffing na rede.',
+            'Telnet bloqueia automaticamente o servidor DNS.',
+            'Telnet só funciona em redes IPv6.'
+          ],
+          correctIndex: 1,
+          reference: 'CompTIA Security+ / RFC 4251',
+          explanation: 'Telnet não possui criptografia; qualquer atacante com acesso ao segmento de rede lê usuário, senha e sessão inteira no Wireshark.'
+        },
+        {
+          id: 'm4b9',
+          topic: 'Segurança de Redes',
+          question: 'O que caracteriza o conceito de "Defesa em Profundidade" (Defense in Depth) em arquitetura de cibersegurança?',
+          options: [
+            'Confiar em um único firewall potente na borda e deixar a rede interna sem controles.',
+            'Aplicar múltiplas camadas independentes de controles (perímetro, segmentação de rede, host, aplicação, identidade e dados) para que uma falha isolada não comprometa tudo.',
+            'Ocultar o nome do algoritmo de criptografia usado.',
+            'Desligar todos os logs para economizar disco.'
+          ],
+          correctIndex: 1,
+          reference: 'NIST SP 800-53 / CompTIA Security+',
+          explanation: 'Defesa em Profundidade cria barreiras redundantes em várias camadas: se um controle falhar, o próximo contém ou detecta o atacante.'
+        },
+        {
+          id: 'm4b10',
+          topic: 'Fundamentos de SI',
+          question: 'Um arquivo de software disponibilizado para download vem acompanhado de seu hash SHA-256 oficial. Qual pilar da Segurança da Informação o usuário valida ao conferir esse hash?',
+          options: [
+            'Confidencialidade',
+            'Integridade',
+            'Disponibilidade',
+            'Balanceamento de carga'
+          ],
+          correctIndex: 1,
+          reference: 'ISO/IEC 27000 / Criptografia Aplicada',
+          explanation: 'Funções hash criptográficas (como SHA-256) permitem verificar se o arquivo permanece íntegro e sem adulteração desde a origem.'
+        },
+        {
+          id: 'm4b11',
+          topic: 'Camada de Aplicação',
+          question: 'Qual tipo de registro DNS aponta qual servidor de correio é responsável por receber os e-mails destinados a um domínio?',
+          options: [
+            'Registro A',
+            'Registro MX (Mail Exchanger)',
+            'Registro PTR',
+            'Registro AAAA'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 1035 / RFC 5321',
+          explanation: 'Registros MX indicam os servidores de recebimento de e-mail do domínio e suas respectivas prioridades.'
+        },
+        {
+          id: 'm4b12',
+          topic: 'Segurança de Redes',
+          question: 'Por que protocolos como SSL 3.0 e TLS 1.0/1.1 foram descontinuados em servidores HTTPS modernos?',
+          options: [
+            'Porque exigem portas acima de 65535.',
+            'Porque possuem vulnerabilidades criptográficas conhecidas (como POODLE e BEAST), devendo ser substituídos por TLS 1.2 ou TLS 1.3.',
+            'Porque não funcionam em navegadores desktop.',
+            'Porque só suportam redes Bluetooth.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 7568 / RFC 8996 / RFC 8446 (TLS 1.3)',
+          explanation: 'As RFCs 7568 e 8996 depreciaram formalmente SSL 3.0 e TLS 1.0/1.1 devido a falhas criptográficas; hoje recomenda-se TLS 1.3 (RFC 8446) ou TLS 1.2 endurecido.'
+        }
       ]
     }
   };

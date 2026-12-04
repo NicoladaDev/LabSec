@@ -632,6 +632,176 @@
           reference: 'RFC 791 / RFC 4632',
           explanation: 'O primeiro octeto 10 (binário 00001010) pertence à faixa 10.0.0.0/8 (antiga Classe A privada RFC 1918), apenas sub-redeada via CIDR /16. Um octeto de 8 bits varia de 0 a 255 (256 valores possíveis, máximo 255).'
         }
+      ],
+      questionsAlt: [
+        {
+          id: 'm2b1',
+          topic: 'Switches e Tabela MAC',
+          question: 'Em uma rede com switches Camada 2, o que acontece quando um quadro chega com o endereço MAC de destino FF:FF:FF:FF:FF:FF?',
+          options: [
+            'O switch descarta o quadro automaticamente.',
+            'O switch encaminha o quadro (flooding) para todas as outras portas pertencentes à mesma VLAN, exceto a porta de origem.',
+            'O switch envia o quadro apenas para a porta de menor número.',
+            'O switch traduz o endereço MAC para IPv6.'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.1D / IEEE 802.3',
+          explanation: 'FF:FF:FF:FF:FF:FF é o endereço de broadcast de Camada 2; o switch replica o quadro em todas as demais portas da mesma VLAN.'
+        },
+        {
+          id: 'm2b2',
+          topic: 'VLANs e Spanning Tree',
+          question: 'Qual é o tamanho exato da tag IEEE 802.1Q inserida no quadro Ethernet em enlaces Trunk e quantos bits são reservados ao VLAN ID (VID)?',
+          options: [
+            'Tag de 4 bytes com VID de 12 bits (suportando até 4094 VLANs utilizáveis).',
+            'Tag de 20 bytes com VID de 32 bits.',
+            'Tag de 1 byte com VID de 4 bits.',
+            'Tag de 64 bytes com VID de 16 bits.'
+          ],
+          correctIndex: 0,
+          reference: 'IEEE 802.1Q',
+          explanation: 'O cabeçalho 802.1Q adiciona 4 bytes após o MAC de origem, contendo 12 bits para o VID (0 e 4095 reservados, 1 a 4094 disponíveis).'
+        },
+        {
+          id: 'm2b3',
+          topic: 'VLANs e Spanning Tree',
+          question: 'No protocolo STP/RSTP, qual critério define qual switch será eleito a Root Bridge (Ponte Raiz) da topologia?',
+          options: [
+            'O switch com maior endereço IP.',
+            'O switch com o MENOR Bridge ID (Prioridade + Endereço MAC).',
+            'O switch com maior quantidade de portas ocupadas.',
+            'O switch ligado há mais tempo na tomada.'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.1D / IEEE 802.1w (RSTP)',
+          explanation: 'Na eleição STP/RSTP vence o menor Bridge ID (prioridade padrão 32768 + menor endereço MAC como critério de desempate).'
+        },
+        {
+          id: 'm2b4',
+          topic: 'VLANs e Spanning Tree',
+          question: 'Qual é a diferença principal entre uma porta configurada como Access e uma porta configurada como Trunk em um switch 802.1Q?',
+          options: [
+            'Portas Access transportam múltiplas VLANs com tag; portas Trunk conectam apenas impressoras.',
+            'Portas Access pertencem a uma única VLAN (entregam quadros sem tag aos hosts); portas Trunk transportam múltiplas VLANs marcadas com tag 802.1Q entre switches ou roteadores.',
+            'Portas Trunk funcionam apenas em Half-Duplex.',
+            'Não há diferença prática entre Access e Trunk.'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.1Q / Cisco CCNA',
+          explanation: 'Hosts finais (PCs, servidores comuns) conectam-se em portas Access (untagged), enquanto uplinks entre switches ou Router-on-a-Stick usam Trunk (tagged).'
+        },
+        {
+          id: 'm2b5',
+          topic: 'Blocos IPv4 e RFCs',
+          question: 'Para qual finalidade foi reservado o bloco IPv4 100.64.0.0/10 segundo a RFC 6598?',
+          options: [
+            'Endereços de loopback local.',
+            'Shared Address Space para CGNAT (Carrier-Grade NAT) em provedores de Internet (ISPs).',
+            'Endereços públicos de servidores raiz DNS.',
+            'Endereços de multicast para roteamento OSPF.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 6598 (CGNAT)',
+          explanation: 'A RFC 6598 reservou 100.64.0.0/10 especificamente para operadoras aplicarem CGNAT sem conflitar com blocos RFC 1918 das redes dos clientes.'
+        },
+        {
+          id: 'm2b6',
+          topic: 'Subnetting IPv4 / CIDR',
+          question: 'Qual é o endereço de rede e o endereço de broadcast do host 192.168.20.99/27?',
+          options: [
+            'Rede 192.168.20.64 e Broadcast 192.168.20.127.',
+            'Rede 192.168.20.96 e Broadcast 192.168.20.127.',
+            'Rede 192.168.20.64 e Broadcast 192.168.20.95.',
+            'Rede 192.168.20.0 e Broadcast 192.168.20.255.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 4632 (CIDR)',
+          explanation: 'Em /27 (incremento 32), os blocos no 4º octeto são .0, .32, .64, .96, .128... O IP .99 cai no bloco .96 até .127.'
+        },
+        {
+          id: 'm2b7',
+          topic: 'Subnetting IPv4 / CIDR',
+          question: 'Qual máscara decimal corresponde exatamente ao prefixo CIDR /28 e quantos hosts úteis ela oferece?',
+          options: [
+            '255.255.255.224 com 30 hosts úteis.',
+            '255.255.255.240 com 14 hosts úteis.',
+            '255.255.255.248 com 6 hosts úteis.',
+            '255.255.255.192 com 62 hosts úteis.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 4632 (CIDR)',
+          explanation: '/28 deixa 4 bits de host (2^4 = 16 endereços; 256 - 16 = 240 → 255.255.255.240) e oferece 16 - 2 = 14 hosts utilizáveis.'
+        },
+        {
+          id: 'm2b8',
+          topic: 'Subnetting IPv4 / CIDR',
+          question: 'Um computador Windows exibe o IP 169.254.84.12/16 e não acessa a rede corporativa. Qual diagnóstico técnico imediato explica esse endereço?',
+          options: [
+            'O computador recebeu um IP público válido da Internet.',
+            'O computador não obteve resposta do servidor DHCP e se autoconfigurou via APIPA/Link-Local (RFC 3927).',
+            'O computador está conectado em uma rede IPv6 pura.',
+            'A porta do switch está configurada com /31.'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 3927 (APIPA)',
+          explanation: 'Endereços 169.254.0.0/16 (APIPA) indicam falha na comunicação DHCP (ex.: VLAN errada, servidor DHCP fora do ar ou cabo/trunk bloqueado).'
+        },
+        {
+          id: 'm2b9',
+          topic: 'VLSM e Engenharia IPv4',
+          question: 'Uma sub-rede /25 (192.168.100.0/25) será dividida ao meio para criar duas novas sub-redes iguais. Quais serão os dois novos prefixos?',
+          options: [
+            '192.168.100.0/26 e 192.168.100.64/26.',
+            '192.168.100.0/24 e 192.168.100.128/24.',
+            '192.168.100.0/27 e 192.168.100.32/27.',
+            '192.168.100.0/26 e 192.168.100.128/26.'
+          ],
+          correctIndex: 0,
+          reference: 'RFC 4632 / VLSM',
+          explanation: 'Emprestar 1 bit de um /25 gera dois blocos /26 (64 endereços cada): .0–.63 e .64–.127.'
+        },
+        {
+          id: 'm2b10',
+          topic: 'Switches e Modos Duplex',
+          question: 'O que acontece na prática quando uma ponta de um enlace Fast Ethernet está fixa em Full-Duplex e a outra ponta cai em Half-Duplex (Duplex Mismatch)?',
+          options: [
+            'A velocidade dobra automaticamente para 10 Gbps.',
+            'O link sobe fisicamente, mas sofre colisões tardias (late collisions), erros de CRC e queda severa de desempenho.',
+            'O roteador troca o endereço IPv4 por IPv6.',
+            'Não gera impacto algum no tráfego.'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.3 / Cisco CCNA',
+          explanation: 'Duplex Mismatch mantém a interface UP, porém gera late collisions e retransmissões constantes no lado Half-Duplex e erros de FCS/CRC no lado Full-Duplex.'
+        },
+        {
+          id: 'm2b11',
+          topic: 'VLANs e Spanning Tree',
+          question: 'No RSTP (IEEE 802.1w), quais são exatamente os três estados simplificados das portas de switch?',
+          options: [
+            'Disabled, Blocking, Listening, Learning e Forwarding.',
+            'Discarding, Learning e Forwarding.',
+            'Up, Down e Standby.',
+            'Access, Trunk e Native.'
+          ],
+          correctIndex: 1,
+          reference: 'IEEE 802.1w (RSTP)',
+          explanation: 'O RSTP unificou os antigos estados Disabled, Blocking e Listening do STP 802.1D em um único estado Discarding, restando Discarding, Learning e Forwarding.'
+        },
+        {
+          id: 'm2b12',
+          topic: 'Blocos IPv4 e Mercado',
+          question: 'Qual bloco IPv4 é reservado oficialmente para testes de Loopback na pilha TCP/IP local do próprio sistema operacional?',
+          options: [
+            '10.0.0.0/8',
+            '127.0.0.0/8 (ex.: 127.0.0.1)',
+            '172.16.0.0/12',
+            '203.0.113.0/24'
+          ],
+          correctIndex: 1,
+          reference: 'RFC 1122 / RFC 6890',
+          explanation: 'Todo o bloco 127.0.0.0/8 é reservado para loopback local (127.0.0.1 sendo o mais usado para testar a pilha de rede do próprio host).'
+        }
       ]
     }
   };
