@@ -255,9 +255,9 @@
     getActivePhase() {
       return this.phases.find(p => p.id === this.activePhaseId) || this.phases[0] || {
         id: 'fase-01',
-        code: 'FASE 01',
-        shortTitle: 'Fase 1',
-        title: 'Fase 1'
+        code: 'Redes',
+        shortTitle: 'Redes',
+        title: 'Redes'
       };
     },
 
@@ -269,9 +269,9 @@
       if (this.phases.length === 0) {
         this.registerPhase({
           id: 'fase-01',
-          code: 'FASE 01',
-          shortTitle: 'Fase 1',
-          title: 'Fase 1 — Plano de Estudos'
+          code: 'Redes',
+          shortTitle: 'Redes',
+          title: 'Redes — Trilha de Estudos'
         });
       }
 
@@ -793,11 +793,11 @@
 
         btn.addEventListener('click', () => {
           if (this.isExamLocked()) {
-            this.toast('🔒 Troca de fase bloqueada durante a prova.');
+            this.toast('🔒 Troca de trilha bloqueada durante a prova.');
             return;
           }
           if (!available) {
-            this.toast(`${phase.code} marcada como Em breve. Consulte Planos & Fases.`);
+            this.toast(`${phase.shortTitle || phase.code} marcada como Em breve. Consulte Trilhas & Módulos.`);
             return;
           }
           if (this.activePhaseId === phase.id) return;
@@ -926,7 +926,7 @@
         this.setHeader(`${phase.code} • ${mod.code} • Avaliação Final`, `Prova Final — ${mod.shortTitle}`);
         this.renderExamView(viewport, mod);
       } else if (view === 'roadmap') {
-        this.setHeader('Plataforma Modular • Planos de Estudo', 'Planos de Estudo por Fases e Módulos');
+        this.setHeader('Plataforma Modular • Trilhas de Estudo', 'Trilhas de Estudo e Módulos');
         this.renderRoadmap(viewport);
       }
     },
@@ -1463,7 +1463,7 @@
                </div>`
           : passed
             ? `<div style="margin-bottom:16px;padding:12px 14px;border-radius:8px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.45);font-size:13.5px;color:#a7f3d0">
-                 <strong>🏆 Fase concluída!</strong> Você concluiu todos os ${phaseMods.length} módulos desta fase com aprovação na prova final.
+                 <strong>🏆 Trilha concluída!</strong> Você concluiu todos os ${phaseMods.length} módulos desta trilha com aprovação na prova final.
                </div>`
             : '';
 
@@ -1734,7 +1734,7 @@
             <div class="card phase-roadmap-block phase-coming-soon">
               <div class="card-header" style="margin-bottom:6px">
                 <div>
-                  <div class="card-title">${this.escapeHtml(phase.code)} — ${this.escapeHtml(phase.title)}</div>
+                  <div class="card-title">${this.escapeHtml(phase.title)}</div>
                   <div class="card-subtitle">${this.escapeHtml(phase.description || '')}</div>
                 </div>
                 <span class="badge badge-muted">Em breve</span>
@@ -1778,7 +1778,7 @@
           <div class="card phase-roadmap-block" style="margin-bottom:20px">
             <div class="card-header">
               <div>
-                <div class="card-title">${this.escapeHtml(phase.code)} — ${this.escapeHtml(phase.title)}</div>
+                <div class="card-title">${this.escapeHtml(phase.title)}</div>
                 <div class="card-subtitle">${this.escapeHtml(phase.description || '')}</div>
               </div>
               <span class="badge badge-cyan">${phaseMods.length} Módulos Ativos</span>
@@ -1815,9 +1815,9 @@
         </div>
 
         <div class="card" style="margin-bottom:18px">
-          <div class="card-title" style="margin-bottom:6px">Arquitetura Modular por Fases e Planos de Estudo</div>
+          <div class="card-title" style="margin-bottom:6px">Arquitetura Modular por Trilhas de Estudo</div>
           <p style="font-size:13.5px;color:var(--text-secondary)">
-            Cada fase funciona como um plano de estudos independente. Dentro de uma fase, cada módulo subsequente é desbloqueado ao atingir nota mínima <code>7.0</code> na Prova Final do módulo anterior.
+            Cada trilha funciona como um plano de estudos independente (Redes, Sistemas Operacionais, Python e Segurança). Dentro de uma trilha, cada módulo subsequente é desbloqueado ao atingir nota mínima <code>7.0</code> na Prova Final do módulo anterior.
           </p>
         </div>
 

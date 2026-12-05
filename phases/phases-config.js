@@ -4,35 +4,35 @@
   const phases = [
     {
       id: 'fase-01',
-      code: 'FASE 01',
+      code: 'Redes',
       shortTitle: 'Redes & Perímetro',
-      title: 'Fase 1 — Fundamentos de Redes, Roteamento e Segurança de Perímetro',
+      title: 'Redes — Fundamentos, Roteamento e Segurança de Perímetro',
       description:
-        'Plano de estudos completo cobrindo arquitetura OSI/TCP-IP, switching L2/L3, sub-redes IPv4/IPv6, roteamento dinâmico (OSPF/BGP), segurança wireless, AAA e proteção de perímetro (ACL, VPN IPsec, Firewall e IDS/IPS).'
+        'Trilha completa cobrindo arquitetura OSI/TCP-IP, switching L2/L3, sub-redes IPv4/IPv6, roteamento dinâmico (OSPF/BGP), segurança wireless, AAA e proteção de perímetro (ACL, VPN IPsec, Firewall e IDS/IPS).'
     },
     {
       id: 'fase-02',
-      code: 'FASE 02',
-      shortTitle: 'Em breve',
-      title: 'Fase 2 — Novo Plano de Estudos',
+      code: 'Sistemas Op.',
+      shortTitle: 'Sistemas Operacionais',
+      title: 'Sistemas Operacionais — Linux, Windows, Processos e Hardening',
       description:
-        'Espaço reservado para os módulos, laboratórios práticos e avaliações da Fase 2 do curso.'
+        'Espaço reservado para módulos práticos de administração Linux e Windows, sistema de arquivos, permissões, processos, serviços, logs e hardening.'
     },
     {
       id: 'fase-03',
-      code: 'FASE 03',
-      shortTitle: 'Em breve',
-      title: 'Fase 3 — Novo Plano de Estudos',
+      code: 'Python',
+      shortTitle: 'Linguagem Python',
+      title: 'Python — Lógica, Automação de Redes e Scripts de Segurança',
       description:
-        'Espaço reservado para os módulos, laboratórios práticos e avaliações da Fase 3 do curso.'
+        'Espaço reservado para módulos práticos de programação em Python, automação de tarefas, manipulação de arquivos, sockets e scripts para cibersegurança.'
     },
     {
       id: 'fase-04',
-      code: 'FASE 04',
-      shortTitle: 'Em breve',
-      title: 'Fase 4 — Novo Plano de Estudos',
+      code: 'Segurança',
+      shortTitle: 'Cibersegurança',
+      title: 'Segurança — Defesa, Análise de Vulnerabilidades e SOC',
       description:
-        'Espaço reservado para os módulos, laboratórios práticos e avaliações da Fase 4 do curso.'
+        'Espaço reservado para módulos práticos de defesa cibernética, monitoramento SOC, resposta a incidentes, criptografia aplicada e segurança ofensiva ética.'
     }
   ];
 
