@@ -742,12 +742,12 @@
         {
           id: 'q5',
           topic: 'Modelos OSI e TCP/IP',
-          question: 'No mapeamento oficial entre o Modelo OSI (7 camadas) e a Arquitetura TCP/IP (4 camadas), quais camadas do OSI correspondem respectivamente à "Camada de Aplicação" e à "Camada de Acesso à Rede" do TCP/IP?',
+          question: 'No mapeamento entre o Modelo OSI (7 camadas) e o TCP/IP (4 camadas), quais camadas do OSI formam a Aplicação e o Acesso à Rede no TCP/IP?',
           options: [
-            'Aplicação TCP/IP = OSI 6 e 7; Acesso à Rede TCP/IP = OSI 1, 2 e 3.',
-            'Aplicação TCP/IP = OSI 5, 6 e 7; Acesso à Rede TCP/IP = OSI 1 e 2.',
-            'Aplicação TCP/IP = OSI 4, 5, 6 e 7; Acesso à Rede TCP/IP = OSI 1.',
-            'Aplicação TCP/IP = OSI 7; Acesso à Rede TCP/IP = OSI 2 e 3.'
+            'Aplicação: camadas 6 e 7 do OSI | Acesso à Rede: camadas 1, 2 e 3 do OSI.',
+            'Aplicação: camadas 5, 6 e 7 do OSI | Acesso à Rede: camadas 1 e 2 do OSI.',
+            'Aplicação: camadas 4, 5, 6 e 7 do OSI | Acesso à Rede: apenas camada 1 do OSI.',
+            'Aplicação: apenas camada 7 do OSI | Acesso à Rede: camadas 2 e 3 do OSI.'
           ],
           correctIndex: 1,
           reference: 'RFC 1122 / ISO/IEC 7498-1',
@@ -957,7 +957,7 @@
           question: 'Ao receber bits do cabo Ethernet e subir até o navegador (desencapsulamento), qual é a ordem correta de processamento das PDUs?',
           options: [
             'Dados → Segmento → Pacote → Quadro → Bits.',
-            'Bits → Quadro (Frame) → Pacote (Packet) → Segmento → Dados.',
+            'Bits → Quadro → Pacote → Segmento → Dados.',
             'Bits → Pacote → Quadro → Dados → Segmento.',
             'Quadro → Bits → Segmento → Pacote → Dados.'
           ],
