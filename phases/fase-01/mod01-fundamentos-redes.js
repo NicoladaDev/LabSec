@@ -788,7 +788,7 @@
           options: [
             'IP de destino = 192.168.1.1 (Gateway); MAC de destino = MAC do servidor remoto.',
             'IP de destino = 203.0.113.50 (Servidor remoto); MAC de destino = MAC do servidor remoto.',
-            'IP de destino = 203.0.113.50 (Servidor remoto); MAC de destino = MAC da interface LAN do Default Gateway (roteador).',
+            'IP de destino = 203.0.113.50 (Servidor remoto); MAC de destino = MAC da interface LAN do Gateway.',
             'IP de destino = 192.168.1.1 (Gateway); MAC de destino = MAC da interface LAN do Gateway.'
           ],
           correctIndex: 2,
@@ -800,10 +800,10 @@
           topic: 'Encapsulamento, PDUs e Portas',
           question: 'Qual é a função dos números de porta (gerenciados oficialmente pela IANA) adicionados na Camada de Transporte durante uma comunicação cliente-servidor?',
           options: [
-            'Definir a velocidade elétrica do cabo de rede em Mbps.',
-            'Substituir o endereço MAC em redes sem fio.',
-            'Identificar especificamente a aplicação de origem e a aplicação de destino dentro dos hosts (ex.: TCP 80 para HTTP, TCP 443 para HTTPS).',
-            'Escolher o melhor caminho entre roteadores no backbone da Internet.'
+            'Definir a velocidade elétrica do cabo de rede em megabits por segundo.',
+            'Substituir o endereço físico MAC em conexões de rede sem fio.',
+            'Identificar o processo ou aplicação de origem e de destino dentro dos hosts.',
+            'Escolher o melhor caminho entre roteadores no núcleo da Internet.'
           ],
           correctIndex: 2,
           reference: 'RFC 6335 (IANA)',
@@ -815,9 +815,9 @@
           question: 'Uma empresa precisa interligar dois prédios a 280 metros de distância atravessando uma área com cabos de alta tensão (forte interferência eletromagnética). Qual meio físico deve ser escolhido e por quê?',
           options: [
             'Cabo metálico UTP Cat5e, pois transmite impulsos elétricos imunes a campos magnéticos até 500 metros.',
-            'Fibra óptica, pois transmite dados como pulsos de luz, suporta longas distâncias sem atenuação crítica e é totalmente imune à interferência eletromagnética (EMI).',
-            'Bluetooth, pois oferece largura de banda de 100 Gbps em longas distâncias.',
-            'Cabo UTP com conector RJ-45, pois o padrão TIA/EIA-568 garante 300 metros por segmento.'
+            'Fibra óptica, pois transmite pulsos de luz em longas distâncias e é imune à interferência eletromagnética.',
+            'Bluetooth corporativo, pois oferece largura de banda de 100 Gbps entre prédios distantes.',
+            'Cabo coaxial comum, pois o padrão Ethernet garante enlaces sem perda até 800 metros.'
           ],
           correctIndex: 1,
           reference: 'TIA/EIA-568',
@@ -842,10 +842,10 @@
           topic: 'Dispositivos e Meios Físicos',
           question: 'Compare corretamente o papel de um Access Point (AP) corporativo dedicado e o de um Roteador Wireless residencial:',
           options: [
-            'O Access Point dedicado apenas fornece acesso sem fio conectando dispositivos móveis à LAN cabeada (normalmente ligado a um switch), enquanto o Roteador Wireless integra Wi-Fi, roteamento entre redes, DHCP e firewall.',
-            'O Access Point realiza roteamento BGP na Internet e o Roteador Wireless não possui antenas.',
-            'Ambos operam exclusivamente na Camada 7 e não utilizam radiofrequência.',
-            'O Access Point substitui o servidor web e o Roteador Wireless funciona apenas via cabo óptico.'
+            'O Access Point dedicado estende a LAN cabeada via rádio, enquanto o Roteador Wireless integra Wi-Fi, roteamento, DHCP e firewall.',
+            'O Access Point dedicado realiza roteamento BGP na Internet, enquanto o Roteador Wireless opera apenas sem antenas.',
+            'Ambos operam exclusivamente na Camada de Aplicação e não utilizam sinais de radiofrequência.',
+            'O Access Point dedicado substitui o servidor web local, enquanto o Roteador Wireless exige cabos ópticos nos clientes.'
           ],
           correctIndex: 0,
           reference: 'IEEE 802.11 / CompTIA Network+',
@@ -856,10 +856,10 @@
           topic: 'Mercado & Cibersegurança (CCNA / SOC L1)',
           question: 'Sobre domínios de colisão e domínios de broadcast em dispositivos de rede, qual afirmação está tecnicamente correta segundo os padrões de mercado (CCNA / Network+)?',
           options: [
-            'Um Switch Camada 2 cria um único domínio de colisão compartilhado por todas as portas.',
-            'Cada porta de um Switch Camada 2 é um domínio de colisão separado, mas todas as portas (na mesma VLAN) compartilham o mesmo domínio de broadcast; já o Roteador separa domínios de broadcast.',
-            'Um Roteador une todos os domínios de broadcast em uma única rede plana.',
-            'Um Hub Camada 1 separa domínios de broadcast e roteia pacotes IP.'
+            'Um Switch Camada 2 cria um único domínio de colisão compartilhado por todas as portas ativas.',
+            'Cada porta do Switch Camada 2 isola um domínio de colisão, enquanto o Roteador separa domínios de broadcast.',
+            'Um Roteador une todos os domínios de broadcast conectados em uma única rede local plana.',
+            'Um Hub Camada 1 separa domínios de broadcast por porta e encaminha pacotes IP entre redes.'
           ],
           correctIndex: 1,
           reference: 'Cisco CCNA / CompTIA Network+ / IEEE 802.3',
@@ -870,10 +870,10 @@
           topic: 'Mercado & Cibersegurança (CCNA / SOC L1)',
           question: 'Um analista SOC detectou milhares de pacotes TCP com apenas a flag SYN direcionados à porta 443 de um servidor web, sem que os clientes concluam o 3-Way Handshake. Qual ataque está ocorrendo e em qual camada OSI?',
           options: [
-            'ARP Spoofing na Camada 2 (Enlace).',
-            'SYN Flood (negação de serviço / exaustão de conexões semiabertas) na Camada 4 (Transporte).',
-            'DNS Tunneling na Camada 1 (Física).',
-            'Atenuação de sinal óptico na Camada 3 (Rede).'
+            'ARP Spoofing na Camada 2 de Enlace.',
+            'SYN Flood na Camada 4 de Transporte.',
+            'DNS Tunneling na Camada 1 Física.',
+            'IP Spoofing na Camada 6 de Apresentação.'
           ],
           correctIndex: 1,
           reference: 'RFC 9293 (TCP) / RFC 4987 (TCP SYN Flooding)',
@@ -884,10 +884,10 @@
           topic: 'Mercado & Cibersegurança (CCNA / SOC L1)',
           question: 'Qual é a diferença técnica correta entre Fibra Óptica Multimodo (MMF) e Fibra Óptica Monomodo (SMF), e como a IANA classifica as faixas de portas lógicas?',
           options: [
-            'MMF usa laser para dezenas de quilômetros e SMF só funciona até 10 metros; portas bem conhecidas vão de 49152 a 65535.',
-            'MMF é indicada para curtas distâncias (prédios/data centers, núcleo mais largo) e SMF usa laser para longas distâncias (quilômetros, WAN/MAN); portas IANA: 0–1023 (Bem Conhecidas), 1024–49151 (Registradas) e 49152–65535 (Dinâmicas/Efêmeras).',
-            'MMF transmite impulsos elétricos e SMF transmite ondas Wi-Fi; portas bem conhecidas vão de 0 a 100.',
-            'Não há diferença técnica entre MMF e SMF; portas IANA são fixas e nunca podem ser efêmeras.'
+            'MMF usa laser para dezenas de quilômetros e SMF atende até 10 metros; portas bem conhecidas: 49152–65535.',
+            'MMF atende curtas distâncias em prédios e SMF usa laser para longas distâncias; portas bem conhecidas: 0–1023.',
+            'MMF transmite impulsos elétricos no cobre e SMF transmite ondas de rádio; portas bem conhecidas: 1024–49151.',
+            'MMF e SMF possuem alcance idêntico no mesmo cabo; portas bem conhecidas: 32768–65535.'
           ],
           correctIndex: 1,
           reference: 'TIA-568 Optical Fiber / RFC 6335 (IANA Port Ranges)',
@@ -942,10 +942,10 @@
           topic: 'Modelos OSI e TCP/IP',
           question: 'Qual é a diferença operacional principal entre TCP e UDP na Camada de Transporte?',
           options: [
-            'TCP é orientado à conexão, confiável e ordenado (com 3-Way Handshake); UDP é sem conexão, leve e de menor latência.',
-            'UDP exige 3-Way Handshake e retransmissão; TCP não usa números de porta.',
-            'TCP funciona apenas em redes Wi-Fi; UDP funciona apenas em fibra óptica.',
-            'Ambos operam na Camada 2 usando endereços MAC.'
+            'TCP é orientado à conexão e garante entrega ordenada; UDP é sem conexão e prioriza baixa latência.',
+            'UDP exige estabelecimento prévio de sessão e retransmissão; TCP opera sem controle de sequência.',
+            'TCP funciona exclusivamente em redes sem fio; UDP funciona exclusivamente em enlaces ópticos.',
+            'TCP e UDP operam na Camada de Enlace utilizando endereços físicos MAC de 48 bits.'
           ],
           correctIndex: 0,
           reference: 'RFC 9293 (TCP) & RFC 768 (UDP)',
@@ -954,7 +954,7 @@
         {
           id: 'm1b5',
           topic: 'Encapsulamento, PDUs e Portas',
-          question: 'Ao receber bits do cabo Ethernet e subir até o navegador (desencapsulamento), qual é a ordem correta de processamento das PDUs?',
+          question: 'Quando um computador recebe um sinal pela placa de rede até entregar o conteúdo ao navegador web, qual é a ordem de processamento das PDUs?',
           options: [
             'Dados → Segmento → Pacote → Quadro → Bits.',
             'Bits → Quadro → Pacote → Segmento → Dados.',
@@ -970,10 +970,10 @@
           topic: 'Encapsulamento, PDUs e Portas',
           question: 'Qual campo adicionado como trailer (rodapé) na Camada 2 do quadro Ethernet permite à placa de rede verificar se houve corrupção de bits no meio físico?',
           options: [
-            'TTL (Time to Live)',
-            'FCS (Frame Check Sequence / CRC-32)',
-            'Porta Efêmera',
-            'Window Size'
+            'TTL — Time to Live',
+            'FCS — Frame Check Sequence',
+            'MSS — Maximum Segment Size',
+            'SYN — Synchronize Sequence'
           ],
           correctIndex: 1,
           reference: 'IEEE 802.3 (Ethernet)',
@@ -998,10 +998,10 @@
           topic: 'Encapsulamento, PDUs e Portas',
           question: 'Em uma requisição de cliente para um servidor HTTPS, qual faixa de portas IANA o sistema operacional do cliente normalmente escolhe como porta de ORIGEM?',
           options: [
-            'Porta fixa 443 obrigatoriamente.',
-            'Uma porta dinâmica/efêmera (faixa oficial IANA 49152–65535).',
-            'Porta 0 reservada.',
-            'Apenas portas entre 1 e 20.'
+            'Porta fixa 443 reservada para servidores HTTPS.',
+            'Porta dinâmica ou efêmera na faixa de 49152 a 65535.',
+            'Porta zero reservada para controle do sistema.',
+            'Porta bem conhecida na faixa de 1 a 1023.'
           ],
           correctIndex: 1,
           reference: 'RFC 6335 (IANA Port Ranges)',
@@ -1026,10 +1026,10 @@
           topic: 'Dispositivos e Meios Físicos',
           question: 'Por que um Hub (Camada 1) foi substituído pelo Switch (Camada 2) em redes corporativas modernas?',
           options: [
-            'Porque o Hub repete o sinal elétrico para todas as portas em um único domínio de colisão (Half-Duplex), reduzindo desempenho e facilitando sniffing.',
-            'Porque o Hub só aceita fibra óptica monomodo.',
-            'Porque o Switch elimina a necessidade de cabos de rede.',
-            'Porque o Hub opera na Camada 7 filtrando URLs.'
+            'Porque o Hub replica o sinal elétrico em todas as portas dentro de um único domínio de colisão.',
+            'Porque o Hub aceita apenas transceptores de fibra óptica monomodo de longa distância.',
+            'Porque o Switch dispensa o uso de endereços físicos MAC na comunicação local.',
+            'Porque o Hub atua na Camada de Aplicação bloqueando requisições HTTP internas.'
           ],
           correctIndex: 0,
           reference: 'IEEE 802.3 / Cisco CCNA',
@@ -1054,10 +1054,10 @@
           topic: 'Mercado & Cibersegurança (CCNA / SOC L1)',
           question: 'Qual organização internacional publica as especificações técnicas oficiais (RFCs) dos protocolos TCP/IP da Internet?',
           options: [
-            'IETF (Internet Engineering Task Force)',
-            'W3C (World Wide Web Consortium) apenas',
-            'ISO apenas para cabos coaxiais',
-            'Anatel'
+            'IETF — Internet Engineering Task Force',
+            'W3C — World Wide Web Consortium',
+            'ITU — International Telecommunication Union',
+            'IEEE — Institute of Electrical and Electronics Engineers'
           ],
           correctIndex: 0,
           reference: 'IETF / RFC 2026',
